@@ -1,0 +1,167 @@
+.password-app {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-height: 100vh;
+  padding: 32px 20px;
+  box-sizing: border-box;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(86, 74, 173, 0.26), transparent 55%),
+    #10111a;
+  color: #f4f4f8;
+  text-align: left;
+}
+
+.generator-card {
+  width: min(100%, 480px);
+  padding: 36px;
+  box-sizing: border-box;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 20px;
+  background: rgba(26, 27, 40, 0.94);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.35);
+}
+
+.eyebrow {
+  margin: 0 0 12px;
+  color: #a99aff;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+
+.generator-card h1 {
+  margin: 0;
+  color: #f4f4f8;
+  font-size: clamp(28px, 7vw, 36px);
+  letter-spacing: -0.04em;
+  line-height: 1.15;
+}
+
+.description {
+  margin: 12px 0 28px;
+  color: #a4a5b4;
+  font-size: 15px;
+}
+
+.password-output {
+  display: flex;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid #393a4d;
+  border-radius: 12px;
+  background: #13141e;
+}
+
+.password-input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #fff;
+  font: 600 16px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+.copy-button,
+.generate-button {
+  border: 0;
+  border-radius: 8px;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 150ms ease, transform 150ms ease;
+}
+
+.copy-button {
+  padding: 9px 14px;
+  background: #39335e;
+}
+
+.copy-button:hover {
+  background: #4a4278;
+}
+
+.copy-status {
+  min-height: 20px;
+  margin: 8px 0 22px;
+  color: #a99aff;
+  font-size: 13px;
+}
+
+.length-control {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 12px;
+  color: #e4e4eb;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.length-control output {
+  color: #b6aaff;
+  font-variant-numeric: tabular-nums;
+}
+
+.length-control input {
+  grid-column: 1 / -1;
+  width: 100%;
+  margin: 0;
+  accent-color: #9b87ff;
+  cursor: pointer;
+}
+
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 24px;
+  margin: 24px 0;
+}
+
+.option {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: #d3d3de;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.option input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: #9b87ff;
+  cursor: pointer;
+}
+
+.generate-button {
+  width: 100%;
+  padding: 13px 18px;
+  background: #7058e8;
+}
+
+.generate-button:hover {
+  background: #806cf0;
+}
+
+.copy-button:active,
+.generate-button:active {
+  transform: translateY(1px);
+}
+
+.copy-button:focus-visible,
+.generate-button:focus-visible,
+.length-control input:focus-visible,
+.option input:focus-visible {
+  outline: 2px solid #c1b6ff;
+  outline-offset: 3px;
+}
+
+@media (max-width: 520px) {
+  .generator-card {
+    padding: 28px 22px;
+  }
+}

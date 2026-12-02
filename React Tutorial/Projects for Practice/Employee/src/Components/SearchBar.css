@@ -1,0 +1,23 @@
+.search-container{
+    width: 100%;
+    margin-bottom: 30px;
+
+}
+
+.search-container input{
+    width: 100%;
+    padding: 14px 18px;
+    border: 1px solid #d1d5db;
+    border-radius: 9px;
+    font-size: 20px;
+    outline: none;
+    box-sizing: border-box;
+    transition: border-color 0.3s, box-shadow 0.3s;
+
+
+}
+
+.search-container input:focus{
+    border-color: #2563eb;
+    box-shadow: 0 0 5px rgba(67,45,23,0.2);
+}

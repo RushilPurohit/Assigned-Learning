@@ -1,0 +1,79 @@
+
+.employee-card {
+  background-color: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  padding: 22px;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.06);
+  transition: transform 0.3s, box-shadow 0.3s;
+}
+
+.employee-card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
+}
+
+/* Employee Avatar */
+.employee-avatar {
+  width: 55px;
+  height: 55px;
+  background-color: #0dfa34;
+  color: #000000;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 23px;
+  font-weight: bold;
+  margin-bottom: 15px;
+}
+
+/* Employee Information */
+.employee-info h3 {
+  margin: 0 0 5px;
+  font-size: 20px;
+  color: #ff6600;
+}
+
+.employee-designation {
+  color: #16a34a;
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 18px;
+}
+
+.employee-details p {
+  font-size: 14px;
+  color: #252525;
+  margin: 10px 0;
+  overflow-wrap: anywhere;
+}
+
+/* Card Footer */
+.employee-footer {
+  border-top: 1px solid #eeeeee;
+  padding-top: 15px;
+  margin-top: 18px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.employee-footer span {
+  font-size: 13px;
+  color: #777777;
+}
+
+.view-btn {
+  background-color: #172554;
+  color: white;
+  border: none;
+  padding: 9px 14px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.view-btn:hover {
+  background-color: #eb25ba;
+}

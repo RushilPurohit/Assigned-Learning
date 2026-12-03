@@ -1,52 +1,41 @@
+import { Link } from 'react-router-dom'
+import './EmployeeCard.css'
 
-import React from "react";
-import "./EmployeeCard.css";
+function EmployeeCard({ employee, onDelete }) {
+  const initials = employee.name
+    .split(' ')
+    .map((part) => part[0])
+    .slice(0, 2)
+    .join('')
 
-function EmployeeCard({ employee }) {
+  const handleDelete = () => {
+    if (window.confirm(`Delete ${employee.name} from the employee directory?`)) {
+      onDelete(employee.id)
+    }
+  }
+
   return (
-    <div className="employee-card">
-
-      {/* Employee Avatar */}
-      <div className="employee-avatar">
-        {employee.name.charAt(0)}
+    <article className="employee-card">
+      <div className="employee-card-top">
+        <div className="employee-avatar" aria-hidden="true">{initials}</div>
+        <span className="employee-id">ID: {employee.id}</span>
       </div>
-
-      {/* Employee Information */}
       <div className="employee-info">
-
-        <h3>{employee.name}</h3>
-
-        <p className="employee-designation">
-          {employee.designation}
-        </p>
-
+        <h2>{employee.name}</h2>
+        <p className="employee-designation">{employee.designation}</p>
         <div className="employee-details">
-          <p>
-            <strong>Email:</strong> {employee.email}
-          </p>
-
-          <p>
-            <strong>Department:</strong> {employee.department}
-          </p>
-
-          <p>
-            <strong>Location:</strong> {employee.location}
-          </p>
+          <p><strong>Email</strong><span>{employee.email}</span></p>
+          <p><strong>Department</strong><span>{employee.department}</span></p>
+          <p><strong>Location</strong><span>{employee.location}</span></p>
         </div>
-
       </div>
-
-      {/* Employee ID */}
-      <div className="employee-footer">
-        <span>ID: {employee.id}</span>
-
-        <button className="view-btn">
-          View Details
-        </button>
+      <div className="employee-actions">
+        <Link className="button button-primary" to={`/employees/${employee.id}`}>View details</Link>
+        <Link className="button button-secondary" to={`/employees/${employee.id}/edit`}>Edit</Link>
+        <button className="button button-danger" type="button" onClick={handleDelete}>Delete</button>
       </div>
-
-    </div>
-  );
+    </article>
+  )
 }
 
-export default EmployeeCard;
+export default EmployeeCard

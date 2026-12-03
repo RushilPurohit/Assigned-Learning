@@ -1,16 +1,20 @@
-# React + Vite
+# EmployeeHub
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+EmployeeHub is a responsive employee directory built with React, Vite, and React Router. It uses local sample data and does not require a backend.
 
-Currently, two official plugins are available:
+## Run locally
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+```sh
+npm install
+npm run dev
+```
 
-## React Compiler
+## Features
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- Browse the employee directory and see the total employee count.
+- Search by employee name, email, department, or designation.
+- View employee contact, job, joining date, and salary details.
+- Add and edit employee records with required-field validation.
+- Delete employees after confirming the action.
 
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+The sample records are in `src/data/employees.js`. Changes made while the app is running are held in React state and reset to the sample data when the page is reloaded.

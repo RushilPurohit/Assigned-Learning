@@ -1,18 +1,18 @@
-import React from "react";
-import "./SearchBar.css";
+import './SearchBar.css'
 
-function SearchBar({searchTerm, setSearchTerm})
-{
-    return (
-        <div className="search-container">
-            <input 
-            type="text"
-            placeholder="Search by name or email, department, designation"
-            value = {searchTerm}
-            onChange={(e)=>setSearchTerm(e.target.value)}
-            />
-        </div>
-    );
+function SearchBar({ searchTerm, setSearchTerm }) {
+  return (
+    <label className="search-container">
+      <span className="search-icon" aria-hidden="true">⌕</span>
+      <input
+        type="search"
+        placeholder="Search by name, email, department, Location or designation"
+        value={searchTerm}
+        onChange={(event) => setSearchTerm(event.target.value)}
+        aria-label="Search employees"
+      />
+    </label>
+  )
 }
 
-export default SearchBar;
+export default SearchBar

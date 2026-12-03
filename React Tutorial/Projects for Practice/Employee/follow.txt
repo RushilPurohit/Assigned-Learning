@@ -1,0 +1,110 @@
+# Project: EmployeeHub – Employee Directory Application
+
+Build a complete, beginner-friendly Employee Directory application using React.
+
+## 1. Technology
+- React.js
+- Vite
+- JavaScript
+- HTML and CSS
+- React Router DOM
+- Local sample data (no backend or database)
+
+## 2. Main Features
+
+### A. Navbar
+- Application name and logo: EmployeeHub
+- Home
+- Employees
+- Add Employee
+- Admin profile section
+- Responsive navigation bar
+
+### B. Employee List
+- Display all employees using attractive cards.
+- Show employee name, email, department, designation, location and employee ID.
+- Display total employee count.
+- Use a responsive grid layout.
+- Add a View Details button on each card.
+
+### C. Employee Details
+- Display complete employee information.
+- Show employee name, email, phone, department, designation, location, joining date and salary.
+- Add a Back button to return to the employee list.
+- Use employee ID to display the correct employee.
+
+### D. Search Employees
+- Search employees by name, email, department and designation.
+- Display matching employee records.
+- Show a message when no results are found.
+
+### E. Add Employee
+- Create an employee registration form.
+- Include name, email, phone, department, designation, location, joining date and salary.
+- Validate required fields.
+- Generate a unique employee ID.
+- Add new employees to the employee list.
+
+### F. Edit Employee
+- Allow users to edit existing employee information.
+- Display existing employee details in the form.
+- Save updated information.
+
+### G. Delete Employee
+- Allow users to delete employee records.
+- Ask for confirmation before deletion.
+- Update the employee list and employee count.
+
+## 3. Sample Data
+Create at least 10 sample employee records using JavaScript arrays and objects.
+
+Use realistic Indian employee names, email addresses, phone numbers, departments and locations.
+
+## 4. Project Structure
+
+Organize the project into separate folders:
+
+- components – Navbar, EmployeeCard, EmployeeList, SearchBar and EmployeeForm.
+- pages – Home, EmployeeProfile and AddEmployee.
+- data – Sample employee records.
+- assets – Images and logos.
+
+Keep JSX and CSS in separate files.
+
+## 5. Design Requirements
+- Create a clean and professional HR dashboard.
+- Use attractive employee cards.
+- Use consistent colors, spacing and typography.
+- Make the application responsive for desktop, tablet and mobile.
+- Add hover effects and button styling.
+- Keep the design simple and user-friendly.
+
+## 6. React Concepts
+Use the following React concepts:
+- Functional Components
+- JSX
+- Props
+- useState()
+- useEffect() where needed
+- map()
+- filter()
+- find()
+- Event Handling
+- Conditional Rendering
+- React Router
+- useParams()
+- useNavigate()
+
+## 7. Important Instructions
+- Build the application using simple React concepts.
+- Use local sample data only.
+- Do not use any backend, database or external API.
+- Keep components reusable.
+- Use separate CSS files for components.
+- Make sure all buttons and navigation links work correctly.
+- Implement complete Add, View, Edit and Delete functionality.
+- Test all features before considering the project complete.
+- Do not overcomplicate the application.
+
+## Final Goal
+Create a fully functional EmployeeHub application where users can view, search, add, edit, delete and manage employee records using React and local sample data.

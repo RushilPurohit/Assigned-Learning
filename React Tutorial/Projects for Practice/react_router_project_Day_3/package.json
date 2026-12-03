@@ -1,0 +1,6 @@
+{
+  "private": true,
+  "scripts": {
+    "dev": "npm --prefix ./react_project run dev"
+  }
+}

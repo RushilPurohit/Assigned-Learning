@@ -22,3 +22,5 @@ let isLoggedIn = false
 // object 
 
 console.log(typeof null);
+
+

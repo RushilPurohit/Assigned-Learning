@@ -1,0 +1,579 @@
+# Project Prompt: VoiceX AI – Enterprise Intelligent Voice Assistant
+
+Act as a senior full-stack developer, AI/ML engineer, UI/UX designer, and software architect. Build a modern, professional, scalable enterprise voice assistant named **VoiceX AI**.
+
+## 1. Project Vision
+
+VoiceX AI is an intelligent voice-controlled task automation platform. Users should be able to speak naturally, and the system should understand their instructions, identify their intent, execute authorized tasks, and respond through natural speech.
+
+The assistant should support:
+- Standard English
+- Indian English
+- Hindi
+- Gujarati
+- Hindi-English code-switching
+- Gujarati-English code-switching
+
+The system should be designed for general enterprise use across different industries.
+
+It must be more than a chatbot. Its primary purpose is to understand commands and perform real-world digital tasks.
+
+## 2. Technology Stack
+
+### Frontend
+- React.js
+- TypeScript
+- Vite
+- Tailwind CSS
+- React Router DOM
+- Lucide React
+- Recharts
+- Framer Motion
+
+### Future Backend
+- Python FastAPI
+- WebSockets for real-time communication
+- PostgreSQL for persistent data
+- Redis for caching and session management
+- REST APIs
+- Authentication and role-based access control
+
+### AI/ML Architecture
+- AI4Bharat datasets for Indian-language speech research and model development
+- Pretrained ASR model with fine-tuning support
+- Intent classification
+- Named Entity Recognition (NER)
+- LLM integration for natural-language understanding
+- Text-to-Speech (TTS)
+- Language identification
+- Voice activity detection
+
+Do not hardcode a particular AI model or API provider. Use a modular provider architecture.
+
+## 3. Design Requirements
+
+Create a premium enterprise SaaS interface.
+
+Design guidelines:
+- Clean and professional appearance
+- Navy blue, white and subtle blue colour palette
+- Responsive desktop-first layout
+- Modern dashboard cards
+- Consistent spacing and typography
+- Smooth animations
+- Professional charts and tables
+- Accessible controls
+- Light and dark themes
+- Sidebar navigation with collapsible functionality
+
+Avoid excessive gradients, unnecessary animations and overly decorative elements.
+
+## 4. Application Layout
+
+Create a sidebar with these modules:
+
+1. Dashboard
+2. Voice Assistant
+3. Conversations
+4. Task Automation
+5. Meeting Assistant
+6. Document Intelligence
+7. AI4Bharat Dataset Management
+8. Language Analytics
+9. Model Training & Evaluation
+10. Reports & Analytics
+11. Settings
+
+The top navigation should contain:
+- Global search
+- Notification centre
+- Language selector
+- Voice settings
+- User profile
+- Theme selector
+
+## 5. Dashboard
+
+Create a professional dashboard displaying:
+
+### KPI Cards
+- Total Voice Interactions
+- Successfully Completed Tasks
+- Pending Tasks
+- Speech Recognition Accuracy
+- Average Response Time
+- Active Users
+
+### Dashboard Visualizations
+- Daily voice interaction chart
+- Language usage distribution
+- Task completion statistics
+- Intent classification distribution
+- Speech recognition performance
+- Recent assistant activities
+
+### Quick Actions
+- Start Voice Assistant
+- Create New Task
+- Generate Report
+- Upload Dataset
+- View Conversations
+
+Use clearly labelled mock data until the backend is connected. Never represent mock metrics as actual model performance.
+
+## 6. Voice Assistant Module
+
+This is the most important part of the application.
+
+Create a modern interactive voice assistant interface.
+
+### Main Features
+- Large animated microphone button
+- Real-time audio waveform
+- Live speech transcription
+- Assistant response display
+- Conversation history
+- Start and stop recording
+- Mute and unmute
+- Clear conversation
+- Text input as an alternative to voice input
+- Language selection
+- Voice selection
+
+### Voice Assistant States
+
+Implement these UI states:
+
+1. Idle
+2. Listening
+3. Processing
+4. Understanding Intent
+5. Executing Task
+6. Speaking
+7. Completed
+8. Error
+
+Each state should have a different visual indicator and appropriate user feedback.
+
+### Example Commands
+
+- "Prepare my daily work report."
+- "Schedule a meeting tomorrow at 11 AM."
+- "Summarise my unread emails."
+- "Create a reminder for tomorrow."
+- "Find the latest project document."
+- "Generate a monthly performance report."
+- "મારી આજની મીટિંગનું શેડ્યૂલ બતાવો."
+- "कल की मीटिंग का सारांश बताओ।"
+
+The UI should show:
+- Original speech
+- Recognised transcription
+- Detected language
+- Identified intent
+- Extracted entities
+- Proposed action
+- Execution status
+- Assistant response
+
+For actions that affect external systems, show a confirmation step before execution when appropriate.
+
+Do not pretend tasks have actually executed when only mock data is available.
+
+## 7. AI4Bharat Dataset Management
+
+Create a dedicated dataset management module.
+
+The primary speech-data ecosystem for the project is AI4Bharat.
+
+Design the module so that different AI4Bharat datasets and other compatible datasets can be registered later.
+
+Explore relevant resources such as:
+- Kathbath
+- Svarah
+- IndicVoices
+- Vistaar
+- Other compatible AI4Bharat resources
+
+Do not assume that every resource supports every language or use case. Display actual metadata from the connected dataset manifest.
+
+### Dataset Dashboard
+
+Display:
+- Dataset name
+- Dataset source
+- Supported languages
+- Number of audio samples
+- Number of transcripts
+- Dataset version
+- Licence information
+- Dataset size
+- Processing status
+- Validation status
+
+### Dataset Management Features
+
+- Upload dataset
+- Register external dataset
+- Select dataset
+- Preview audio samples
+- Preview transcripts
+- Filter by language
+- Search dataset records
+- View audio duration
+- Inspect sample metadata
+- Validate dataset
+- Track preprocessing progress
+- View train/validation/test split
+- Manage dataset versions
+
+### Dataset Processing Pipeline
+
+Visualize this pipeline:
+
+1. Dataset Acquisition
+2. Audio Validation
+3. Audio Preprocessing
+4. Noise Handling
+5. Language Identification
+6. Transcript Validation
+7. Dataset Splitting
+8. Model Training Preparation
+9. Model Evaluation
+
+Show the actual status of every stage when backend data becomes available.
+
+## 8. Language Analytics
+
+Create a language analytics dashboard.
+
+Include:
+- Language distribution
+- Speech recognition accuracy by language
+- Word Error Rate (WER)
+- Character Error Rate (CER)
+- Average transcription time
+- Accent-related recognition errors
+- Noisy audio performance
+- Code-switching performance
+- Manual correction frequency
+
+Filters:
+- Language
+- Date range
+- Dataset
+- Dataset version
+- Model version
+
+Clearly distinguish simulated results from measured results.
+
+## 9. Model Training & Evaluation
+
+Create a separate module for managing speech model experiments.
+
+### Model Configuration
+- Model name
+- Model architecture
+- Dataset selection
+- Language selection
+- Training configuration
+- Batch size
+- Learning rate
+- Number of epochs
+- Train/validation/test split
+- Experiment name
+
+### Training Dashboard
+- Training status
+- Epoch progress
+- Training loss
+- Validation loss
+- GPU/CPU information
+- Training duration
+- Experiment history
+
+### Evaluation Metrics
+- Word Error Rate
+- Character Error Rate
+- Language identification accuracy
+- Intent classification accuracy
+- Inference latency
+- Model size
+
+Include comparison between different model versions.
+
+Important: This is initially a frontend module. Do not simulate actual model training or display fabricated training results. Show sample configurations and clearly labelled demo experiments until connected to a real training backend.
+
+## 10. Intent Recognition and Task Automation
+
+Create an intelligent task automation module.
+
+Supported task categories:
+- Email automation
+- Calendar management
+- Reminders
+- Document generation
+- Report generation
+- Meeting scheduling
+- Customer follow-ups
+- Project management
+
+For each task display:
+- Task name
+- Original voice command
+- Recognised intent
+- Extracted entities
+- Requested by
+- Creation date
+- Execution status
+- Approval status
+
+Task statuses:
+- Pending
+- Processing
+- Completed
+- Failed
+- Requires Approval
+
+Create a task approval workflow.
+
+The system must never execute sensitive or irreversible actions without appropriate authorization and confirmation.
+
+## 11. Meeting Assistant
+
+Build a meeting intelligence module.
+
+Features:
+- Upload meeting audio
+- Record meeting audio
+- Generate transcription
+- Identify speakers where supported
+- Generate meeting summaries
+- Extract decisions
+- Extract action items
+- Generate Minutes of Meeting (MoM)
+- Export meeting reports
+
+Clearly indicate whether a recording is uploaded, processed or awaiting transcription.
+
+## 12. Document Intelligence
+
+Create a document management interface.
+
+Supported formats:
+- PDF
+- DOCX
+- TXT
+
+Features:
+- Upload documents
+- Document search
+- Summarization
+- Ask questions about documents
+- Extract important information
+- Generate reports
+- Display source references
+
+Prepare the architecture for future Retrieval-Augmented Generation (RAG) integration.
+
+## 13. Conversations
+
+Create a conversation history module.
+
+Display:
+- Conversation title
+- Date and time
+- Detected language
+- User command
+- Assistant response
+- Task execution result
+
+Features:
+- Search conversations
+- Filter by language
+- Filter by date
+- View conversation details
+- Delete conversations with confirmation
+- Export conversation history
+
+## 14. Reports & Analytics
+
+Create reports for:
+- Daily voice activity
+- Weekly assistant performance
+- Monthly task completion
+- Language performance
+- Model performance
+- User activity
+- Failed task analysis
+
+Provide CSV export and prepare the architecture for PDF report generation.
+
+## 15. Settings and Administration
+
+Create an enterprise settings module.
+
+### Voice Settings
+- Default language
+- Voice selection
+- Speech speed
+- Volume
+- Microphone sensitivity
+- Auto language detection
+- Response voice enable/disable
+
+### AI Settings
+- ASR provider
+- TTS provider
+- LLM provider
+- Model selection
+- API configuration
+
+Never expose API keys or secrets in frontend code.
+
+### Administration
+- User management
+- Admin, Manager and Employee roles
+- Role-based access control
+- Session management
+- Audit logs
+- Task approval configuration
+- Security settings
+
+## 16. Component Architecture
+
+Use reusable React components.
+
+Suggested folder structure:
+
+src/
+  assets/
+  components/
+    common/
+    layout/
+    dashboard/
+    voice/
+    conversations/
+    tasks/
+    charts/
+    datasets/
+    analytics/
+  pages/
+    Dashboard/
+    VoiceAssistant/
+    Conversations/
+    TaskAutomation/
+    MeetingAssistant/
+    DocumentIntelligence/
+    DatasetManagement/
+    LanguageAnalytics/
+    ModelTraining/
+    Reports/
+    Settings/
+  services/
+    api/
+    speech/
+    datasets/
+    models/
+  hooks/
+  context/
+  types/
+  utils/
+  data/
+  App.tsx
+  main.tsx
+
+Keep components modular, reusable and easy to maintain.
+
+## 17. Backend Integration Preparation
+
+Prepare service files for future integration with FastAPI.
+
+Example service responsibilities:
+
+- speechService: microphone and speech processing
+- datasetService: dataset registration and metadata
+- modelService: model configuration and experiment management
+- taskService: task creation and execution status
+- conversationService: conversation history
+- analyticsService: dashboard and evaluation metrics
+- apiClient: common HTTP requests
+
+Use environment variables for API base URLs.
+
+Prepare WebSocket integration for real-time speech transcription and assistant responses.
+
+Use typed interfaces for API requests and responses.
+
+## 18. Functional Requirements
+
+The frontend must not be a static collection of screenshots.
+
+Implement:
+- Working navigation
+- Functional sidebar
+- Search and filtering
+- Interactive charts
+- Working forms
+- Modal dialogs
+- Dropdown menus
+- Theme switching
+- Language selection
+- Dataset table interactions
+- Audio upload interface
+- Voice assistant UI states
+- Task approval interactions
+- Responsive layouts
+
+Use local mock data for development, but keep it separate from production API services.
+
+Do not display fake success notifications for backend operations that have not been implemented.
+
+## 19. Development Instructions
+
+Follow these implementation stages:
+
+Stage 1: Create React + TypeScript + Vite project.
+
+Stage 2: Configure Tailwind CSS and install dependencies.
+
+Stage 3: Implement sidebar, top navigation and global layout.
+
+Stage 4: Build dashboard.
+
+Stage 5: Build voice assistant interface.
+
+Stage 6: Build conversation history and voice settings.
+
+Stage 7: Build AI4Bharat dataset management.
+
+Stage 8: Build language analytics.
+
+Stage 9: Build model training and evaluation interface.
+
+Stage 10: Build task automation.
+
+Stage 11: Build meeting assistant and document intelligence.
+
+Stage 12: Build reports and administration.
+
+Stage 13: Prepare FastAPI integration.
+
+Stage 14: Test navigation, responsiveness, error states and interactions.
+
+## 20. Final Expected Result
+
+Deliver a complete, professional enterprise SaaS frontend for VoiceX AI.
+
+The application should:
+- Look like a real commercial enterprise product.
+- Have a consistent design system.
+- Use reusable components.
+- Have functional navigation and interactions.
+- Support mock data without misrepresenting it as real.
+- Be prepared for AI4Bharat dataset integration.
+- Be ready for future speech model training and evaluation.
+- Be prepared for FastAPI and real-time WebSocket integration.
+- Be scalable for future enterprise deployment.
+
+**Important development instruction:** Do not generate the entire application as one huge component. Build it page by page, maintain clean code, explain the folder structure, and provide installation and execution commands. Start by setting up the project and implementing the complete application shell before moving to individual modules.

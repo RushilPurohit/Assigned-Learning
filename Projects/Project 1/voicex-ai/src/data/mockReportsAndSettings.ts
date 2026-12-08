@@ -173,7 +173,8 @@ export const INITIAL_AI_SETTINGS: AIProviderSettings = {
   modelSelection: 'indicconformer-hybrid-v1 (Profile)',
   apiEndpointEnvVar: 'VITE_API_BASE_URL (Configured via environment)',
   wsEndpointEnvVar: 'VITE_WS_BASE_URL (Configured via environment)',
-  requireTaskConfirmation: true,
+  requireTaskConfirmation: false,
+  autoExecuteVoiceTasks: true,
 };
 
 export const INITIAL_NOTIFICATIONS: NotificationItem[] = [

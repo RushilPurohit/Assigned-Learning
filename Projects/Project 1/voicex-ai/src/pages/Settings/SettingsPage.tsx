@@ -13,6 +13,9 @@ export function SettingsPage() {
     setVoiceSettings,
     aiSettings,
     setAiSettings,
+    backendConnected,
+    smtpConfigured,
+    refreshBackend,
     users,
     setUsers,
     auditLogs,
@@ -343,6 +346,35 @@ export function SettingsPage() {
               <code className="mt-1 block font-mono text-[11px] text-blue-800 dark:text-blue-300">
                 {aiSettings.wsEndpointEnvVar}
               </code>
+            </div>
+
+            <div className="md:col-span-2 rounded-xl border border-[#dce8f8] bg-[#edf5ff]/60 p-4 dark:border-blue-900/50 dark:bg-blue-950/30">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="font-semibold text-[#172b4d] dark:text-slate-100">
+                    FastAPI Backend &amp; Live SMTP Email Delivery
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-[#435570] dark:text-slate-300">
+                    {backendConnected
+                      ? smtpConfigured
+                        ? 'FastAPI backend is connected and SMTP is configured for live employee emails.'
+                        : 'FastAPI backend is connected. Add SMTP_HOST, SMTP_USER, and SMTP_PASSWORD to backend/.env to send real emails.'
+                      : 'Backend not detected on http://localhost:8000. Run "cd backend; uvicorn main:app --reload" to enable persistent storage and SMTP email delivery.'}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Badge variant={backendConnected ? 'success' : 'warning'}>
+                    {backendConnected ? 'Backend Online' : 'Browser Only'}
+                  </Badge>
+                  <button
+                    type="button"
+                    onClick={() => void refreshBackend()}
+                    className="rounded-lg border border-[#dce5f0] bg-white px-3 py-1.5 font-semibold text-[#2878d0] hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800"
+                  >
+                    Re-check
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
         </Card>

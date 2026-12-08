@@ -1,0 +1,135 @@
+.employee-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  padding: 22px;
+  border: 1px solid #e6eaf1;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 3px 12px rgba(27, 45, 75, 0.04);
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+
+.employee-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 26px rgba(27, 45, 75, 0.09);
+}
+
+.employee-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 15px;
+}
+
+.employee-avatar {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border-radius: 13px;
+  background: #eaf3ff;
+  color: #2672c2;
+  font-size: 15px;
+  font-weight: 750;
+}
+
+.employee-id {
+  color: #8591a5;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.employee-info h2 {
+  margin: 0 0 4px;
+  color: #1d2c46;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.employee-designation {
+  margin-bottom: 17px;
+  color: #2878d0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.employee-details {
+  display: grid;
+  gap: 10px;
+}
+
+.employee-details p {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  color: #61708a;
+  font-size: 12px;
+}
+
+.employee-details strong {
+  color: #8995a8;
+  font-weight: 500;
+}
+
+.employee-details span {
+  overflow: hidden;
+  color: #35445e;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.employee-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 18px;
+}
+
+.button {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 11px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.2;
+  text-decoration: none;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.button-primary {
+  background: #2878d0;
+  color: #fff;
+}
+
+.button-primary:hover {
+  background: #1e65b1;
+}
+
+.button-secondary {
+  border-color: #dce5f0;
+  background: #fff;
+  color: #435570;
+}
+
+.button-secondary:hover {
+  background: #f3f6fa;
+}
+
+.button-danger {
+  border-color: #f0d7d7;
+  background: #fff;
+  color: #b44444;
+}
+
+.button-danger:hover {
+  background: #fff2f2;
+}

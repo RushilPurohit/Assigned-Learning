@@ -67,7 +67,7 @@ const VOICE_STATE_META: Record<VoiceState, StateMeta> = {
   },
   completed: {
     label: 'Completed',
-    description: 'Turn finished in frontend sandbox.',
+    description: 'Task completed.',
     badgeClass: 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-200 dark:border-emerald-800',
     dotClass: 'bg-emerald-600',
     icon: CheckCircle2,

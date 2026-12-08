@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { MOCK_CONVERSATIONS } from '../data/mockConversations';
 import { AI4BHARAT_DATASETS } from '../data/mockDatasets';
+import { INITIAL_EMPLOYEES } from '../data/mockEmployees';
 import {
   INITIAL_AI_SETTINGS,
   INITIAL_NOTIFICATIONS,
@@ -9,23 +10,40 @@ import {
   MOCK_USERS,
 } from '../data/mockReportsAndSettings';
 import { MOCK_TASKS } from '../data/mockTasks';
+import { apiRequest } from '../services/api/apiClient';
 import type {
   AIProviderSettings,
   AuditLogEntry,
   AutomatedTask,
   ConversationRecord,
   DatasetResource,
+  DispatchedEmail,
+  Employee,
   LanguageCode,
   NotificationItem,
+  ReminderItem,
+  ScheduledMeeting,
   ThemeMode,
   UserAccount,
   VoiceSettingsState,
 } from '../types';
 
+interface BackendStateResponse {
+  employees: Employee[];
+  meetings: ScheduledMeeting[];
+  emails: DispatchedEmail[];
+  reminders: ReminderItem[];
+  tasks: AutomatedTask[];
+  smtpConfigured: boolean;
+}
+
 interface AppContextValue {
   theme: ThemeMode;
   setTheme: (theme: ThemeMode) => void;
   toggleTheme: () => void;
+  backendConnected: boolean;
+  smtpConfigured: boolean;
+  refreshBackend: () => Promise<void>;
   globalSearch: string;
   setGlobalSearch: (value: string) => void;
   activeLanguage: LanguageCode;
@@ -34,6 +52,18 @@ interface AppContextValue {
   setVoiceSettings: React.Dispatch<React.SetStateAction<VoiceSettingsState>>;
   aiSettings: AIProviderSettings;
   setAiSettings: React.Dispatch<React.SetStateAction<AIProviderSettings>>;
+  employees: Employee[];
+  addEmployee: (emp: Omit<Employee, 'id'>) => Employee;
+  updateEmployee: (emp: Employee) => void;
+  deleteEmployee: (id: number) => void;
+  dispatchedEmails: DispatchedEmail[];
+  addDispatchedEmail: (email: DispatchedEmail) => Promise<DispatchedEmail>;
+  confirmDispatchedEmail: (emailId: string) => Promise<void>;
+  scheduledMeetings: ScheduledMeeting[];
+  addScheduledMeeting: (meeting: ScheduledMeeting) => void;
+  reminders: ReminderItem[];
+  addReminder: (reminder: ReminderItem) => void;
+  toggleReminder: (id: string) => void;
   tasks: AutomatedTask[];
   setTasks: React.Dispatch<React.SetStateAction<AutomatedTask[]>>;
   addTask: (task: AutomatedTask) => void;
@@ -56,9 +86,15 @@ const AppContext = createContext<AppContextValue | undefined>(undefined);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [theme, setTheme] = useState<ThemeMode>('light');
+  const [backendConnected, setBackendConnected] = useState(false);
+  const [smtpConfigured, setSmtpConfigured] = useState(false);
   const [globalSearch, setGlobalSearch] = useState('');
   const [voiceSettings, setVoiceSettings] = useState<VoiceSettingsState>(INITIAL_VOICE_SETTINGS);
   const [aiSettings, setAiSettings] = useState<AIProviderSettings>(INITIAL_AI_SETTINGS);
+  const [employees, setEmployees] = useState<Employee[]>(INITIAL_EMPLOYEES);
+  const [dispatchedEmails, setDispatchedEmails] = useState<DispatchedEmail[]>([]);
+  const [scheduledMeetings, setScheduledMeetings] = useState<ScheduledMeeting[]>([]);
+  const [reminders, setReminders] = useState<ReminderItem[]>([]);
   const [tasks, setTasks] = useState<AutomatedTask[]>(MOCK_TASKS);
   const [conversations, setConversations] = useState<ConversationRecord[]>(MOCK_CONVERSATIONS);
   const [datasets, setDatasets] = useState<DatasetResource[]>(AI4BHARAT_DATASETS);
@@ -75,12 +111,140 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, [theme]);
 
+  const refreshBackend = async () => {
+    const res = await apiRequest<BackendStateResponse>('/state');
+    if (res.ok && res.data) {
+      setBackendConnected(true);
+      setSmtpConfigured(Boolean(res.data.smtpConfigured));
+      if (res.data.employees?.length) setEmployees(res.data.employees);
+      if (res.data.meetings?.length) setScheduledMeetings(res.data.meetings);
+      if (res.data.emails?.length) setDispatchedEmails(res.data.emails);
+      if (res.data.reminders?.length) setReminders(res.data.reminders);
+      if (res.data.tasks?.length) setTasks(res.data.tasks);
+    } else {
+      setBackendConnected(false);
+      setSmtpConfigured(false);
+    }
+  };
+
+  useEffect(() => {
+    void refreshBackend();
+  }, []);
+
   const toggleTheme = () => {
     setTheme((prev) => (prev === 'light' ? 'dark' : 'light'));
   };
 
   const setActiveLanguage = (lang: LanguageCode) => {
     setVoiceSettings((prev) => ({ ...prev, defaultLanguage: lang }));
+  };
+
+  const addEmployee = (emp: Omit<Employee, 'id'>): Employee => {
+    const nextId = Math.max(100, ...employees.map((e) => Number(e.id))) + 1;
+    const created: Employee = { ...emp, id: nextId };
+    setEmployees((prev) => [...prev, created]);
+    if (backendConnected) {
+      void apiRequest<Employee>('/employees', {
+        method: 'POST',
+        body: JSON.stringify(emp),
+      }).then((res) => {
+        if (res.ok && res.data) {
+          setEmployees((prev) =>
+            prev.map((item) => (item.id === nextId ? res.data! : item))
+          );
+        }
+      });
+    }
+    return created;
+  };
+
+  const updateEmployee = (updated: Employee) => {
+    setEmployees((prev) => prev.map((e) => (e.id === updated.id ? updated : e)));
+    if (backendConnected) {
+      void apiRequest<Employee>(`/employees/${updated.id}`, {
+        method: 'PUT',
+        body: JSON.stringify(updated),
+      });
+    }
+  };
+
+  const deleteEmployee = (id: number) => {
+    setEmployees((prev) => prev.filter((e) => e.id !== id));
+    if (backendConnected) {
+      void apiRequest(`/employees/${id}`, { method: 'DELETE' });
+    }
+  };
+
+  const addDispatchedEmail = async (email: DispatchedEmail): Promise<DispatchedEmail> => {
+    if (backendConnected && email.status !== 'Awaiting Confirmation') {
+      const res = await apiRequest<DispatchedEmail>('/mail/send', {
+        method: 'POST',
+        body: JSON.stringify(email),
+      });
+      if (res.ok && res.data) {
+        setDispatchedEmails((prev) => [res.data!, ...prev]);
+        return res.data;
+      }
+    }
+    setDispatchedEmails((prev) => [email, ...prev]);
+    return email;
+  };
+
+  const confirmDispatchedEmail = async (emailId: string): Promise<void> => {
+    const target = dispatchedEmails.find((m) => m.id === emailId);
+    if (backendConnected && target) {
+      const res = await apiRequest<DispatchedEmail>('/mail/send', {
+        method: 'POST',
+        body: JSON.stringify(target),
+      });
+      if (res.ok && res.data) {
+        setDispatchedEmails((prev) =>
+          prev.map((m) => (m.id === emailId ? res.data! : m))
+        );
+        return;
+      }
+    }
+
+    setDispatchedEmails((prev) =>
+      prev.map((m) =>
+        m.id === emailId
+          ? {
+              ...m,
+              status: 'Dispatched (Sandbox)',
+              recipients: m.recipients.map((r) => ({
+                ...r,
+                deliveryStatus: 'Sent (Demo Outbox)',
+              })),
+            }
+          : m
+      )
+    );
+  };
+
+  const addScheduledMeeting = (meeting: ScheduledMeeting) => {
+    setScheduledMeetings((prev) => [meeting, ...prev]);
+    if (backendConnected) {
+      void apiRequest('/meetings', {
+        method: 'POST',
+        body: JSON.stringify(meeting),
+      });
+    }
+  };
+
+  const addReminder = (reminder: ReminderItem) => {
+    setReminders((prev) => [reminder, ...prev]);
+    if (backendConnected) {
+      void apiRequest('/reminders', {
+        method: 'POST',
+        body: JSON.stringify(reminder),
+      });
+    }
+  };
+
+  const toggleReminder = (id: string) => {
+    setReminders((prev) =>
+      prev.map((r) => (r.id === id ? { ...r, completed: !r.completed } : r))
+    );
   };
 
   const addAuditLog = (entry: Omit<AuditLogEntry, 'id' | 'timestamp'>) => {
@@ -98,18 +262,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const addTask = (task: AutomatedTask) => {
     setTasks((prev) => [task, ...prev]);
-    if (task.requiresConfirmation) {
-      setNotifications((prev) => [
-        {
-          id: `notif-${Date.now()}`,
-          title: 'Task Confirmation Required',
-          message: `${task.taskName} is staged in Task Automation for review.`,
-          timestamp: 'Just now',
-          read: false,
-          category: 'task',
-        },
-        ...prev,
-      ]);
+    if (backendConnected) {
+      void apiRequest('/tasks', {
+        method: 'POST',
+        body: JSON.stringify(task),
+      });
     }
   };
 
@@ -121,13 +278,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               ...t,
               approvalStatus: 'Approved',
               executionStatus: 'Completed',
-              notes: 'Confirmed in sandbox UI. Ready for live connector execution when backend is attached.',
+              notes: 'Confirmed and executed.',
             }
           : t
       )
     );
     addAuditLog({
-      actor: 'Riya Patel (Admin)',
+      actor: 'Admin',
       action: `Approved task ${taskId}`,
       target: 'Task Automation Workflow',
       outcome: 'Allowed',
@@ -148,7 +305,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       )
     );
     addAuditLog({
-      actor: 'Riya Patel (Admin)',
+      actor: 'Admin',
       action: `Rejected task ${taskId}`,
       target: 'Task Automation Workflow',
       outcome: 'Blocked',
@@ -173,6 +330,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         theme,
         setTheme,
         toggleTheme,
+        backendConnected,
+        smtpConfigured,
+        refreshBackend,
         globalSearch,
         setGlobalSearch,
         activeLanguage: voiceSettings.defaultLanguage,
@@ -181,6 +341,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setVoiceSettings,
         aiSettings,
         setAiSettings,
+        employees,
+        addEmployee,
+        updateEmployee,
+        deleteEmployee,
+        dispatchedEmails,
+        addDispatchedEmail,
+        confirmDispatchedEmail,
+        scheduledMeetings,
+        addScheduledMeeting,
+        reminders,
+        addReminder,
+        toggleReminder,
         tasks,
         setTasks,
         addTask,

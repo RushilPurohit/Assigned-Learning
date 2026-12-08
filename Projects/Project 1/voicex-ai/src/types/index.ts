@@ -27,6 +27,85 @@ export interface ExtractedEntity {
   confidence: number;
 }
 
+export interface Employee {
+  id: number;
+  name: string;
+  email: string;
+  phone: string;
+  department: string;
+  designation: string;
+  location: string;
+  joiningDate: string;
+  salary: number;
+}
+
+export interface EmailRecipient {
+  employeeId: number;
+  name: string;
+  email: string;
+  department: string;
+  deliveryStatus:
+    | 'Sent via SMTP'
+    | 'Stored on Server'
+    | 'Sent (Demo Outbox)'
+    | 'Pending Approval';
+}
+
+export interface DispatchedEmail {
+  id: string;
+  subject: string;
+  body: string;
+  recipients: EmailRecipient[];
+  sentAt: string;
+  triggerCommand: string;
+  status:
+    | 'Sent via SMTP'
+    | 'Recorded on Backend (SMTP Not Configured)'
+    | 'Dispatched (Sandbox)'
+    | 'Awaiting Confirmation';
+  category: 'Meeting Invite' | 'Announcement' | 'Follow-up';
+  smtpDetail?: string;
+}
+
+export interface ScheduledMeeting {
+  id: string;
+  title: string;
+  date: string;
+  time: string;
+  attendeeScope: string;
+  attendees: EmailRecipient[];
+  createdAt: string;
+  triggerCommand: string;
+}
+
+export interface ReminderItem {
+  id: string;
+  title: string;
+  dueWhen: string;
+  createdAt: string;
+  completed: boolean;
+}
+
+export interface VoiceActionEffect {
+  type:
+    | 'meeting_and_mail'
+    | 'email_employees'
+    | 'reminder_created'
+    | 'report_generated'
+    | 'employee_lookup'
+    | 'employee_added'
+    | 'meeting_summary'
+    | 'document_search'
+    | 'custom_task'
+    | 'general_response';
+  summaryTitle: string;
+  summaryDetail: string;
+  dispatchedEmail?: DispatchedEmail;
+  scheduledMeeting?: ScheduledMeeting;
+  matchedEmployees?: Employee[];
+  reminder?: ReminderItem;
+}
+
 export interface VoiceCommandResult {
   id: string;
   timestamp: string;
@@ -41,6 +120,7 @@ export interface VoiceCommandResult {
   executionStatus: 'pending_confirmation' | 'simulated_completed' | 'cancelled' | 'error';
   assistantResponse: string;
   dataSource: 'mock_demo' | 'browser_speech_api' | 'backend_api';
+  effect?: VoiceActionEffect;
 }
 
 export interface VoiceProfile {
@@ -315,6 +395,7 @@ export interface AIProviderSettings {
   apiEndpointEnvVar: string;
   wsEndpointEnvVar: string;
   requireTaskConfirmation: boolean;
+  autoExecuteVoiceTasks: boolean;
 }
 
 export interface NotificationItem {

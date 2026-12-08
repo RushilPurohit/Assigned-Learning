@@ -1,28 +1,27 @@
 import { motion } from 'framer-motion';
 import {
-  AlertTriangle,
+  Calendar,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  ExternalLink,
+  Mail,
   Mic,
   MicOff,
   Send,
   Square,
-  Trash2,
+  UserPlus,
+  Users,
   Volume2,
   VolumeX,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Badge } from '../../components/common/Badge';
-import { Card, CardHeader } from '../../components/common/Card';
-import { DemoBanner, PageHeader } from '../../components/common/PageHeader';
 import { AudioWaveform } from '../../components/voice/AudioWaveform';
-import { CommandInspector } from '../../components/voice/CommandInspector';
 import { VoiceStateBadge } from '../../components/voice/VoiceStateBadge';
 import { useApp } from '../../context/AppContext';
-import {
-  SUPPORTED_LANGUAGES,
-  VOICE_PROFILES,
-  getLanguageShortCode,
-} from '../../data/languages';
-import { EXAMPLE_VOICE_COMMANDS } from '../../data/mockVoiceCommands';
+import { SUPPORTED_LANGUAGES, getLanguageLabel, getLanguageShortCode } from '../../data/languages';
 import {
   analyzeVoiceCommand,
   getSpeechRecognitionConstructor,
@@ -32,488 +31,565 @@ import {
 } from '../../services/speech/speechService';
 import type { VoiceCommandResult, VoiceState } from '../../types';
 
-const ALL_STATES: { state: VoiceState; label: string }[] = [
-  { state: 'idle', label: 'Idle' },
-  { state: 'listening', label: 'Listening' },
-  { state: 'processing', label: 'Processing' },
-  { state: 'understanding', label: 'Understanding' },
-  { state: 'executing', label: 'Executing' },
-  { state: 'speaking', label: 'Speaking' },
-  { state: 'completed', label: 'Completed' },
-  { state: 'error', label: 'Error' },
+const QUICK_PROMPTS = [
+  {
+    label: 'Rahul Patel is planning a urgent at 4pm in his office',
+    text: 'Rahul Patel is planning a urgent at 4pm in his office',
+    tag: 'Urgent',
+  },
+  {
+    label: 'Fix meeting tomorrow at 11 AM & mail all employees',
+    text: 'Fix a meeting tomorrow at 11 AM and mail all employees',
+    tag: 'Meeting',
+  },
+  {
+    label: 'Send email to IT team about sprint deployment',
+    text: 'Send email to IT team about sprint deployment',
+    tag: 'IT',
+  },
+  {
+    label: 'Find employee Neha Desai',
+    text: 'Find employee Neha Desai',
+    tag: 'Directory',
+  },
+  {
+    label: 'Remind me tomorrow at 10 AM to review budget',
+    text: 'Remind me tomorrow at 10 AM to review budget',
+    tag: 'Reminder',
+  },
+  {
+    label: 'Prepare my daily work report',
+    text: 'Prepare my daily work report.',
+    tag: 'Report',
+  },
+  {
+    label: 'મારી આજની મીટિંગનું શેડ્યૂલ બતાવો.',
+    text: 'મારી આજની મીટિંગનું શેડ્યૂલ બતાવો.',
+    tag: 'GU',
+  },
+  {
+    label: 'कल की मीटिंग का सारांश बताओ।',
+    text: 'कल की मीटिंग का सारांश बताओ।',
+    tag: 'HI',
+  },
 ];
+
+function getInitials(name: string): string {
+  return name
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0].toUpperCase())
+    .join('');
+}
 
 export function VoiceAssistantPage() {
   const {
     activeLanguage,
     setActiveLanguage,
+    backendConnected,
+    smtpConfigured,
+    refreshBackend,
     voiceSettings,
     setVoiceSettings,
+    aiSettings,
+    setAiSettings,
+    employees,
+    addEmployee,
+    addDispatchedEmail,
+    confirmDispatchedEmail,
+    addScheduledMeeting,
+    addReminder,
     addTask,
     addConversation,
     addAuditLog,
+    dispatchedEmails,
   } = useApp();
 
   const [voiceState, setVoiceState] = useState<VoiceState>('idle');
   const [isMuted, setIsMuted] = useState(false);
   const [liveTranscript, setLiveTranscript] = useState('');
+  const [micHint, setMicHint] = useState<string>('');
   const [textInput, setTextInput] = useState('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [latestResult, setLatestResult] = useState<VoiceCommandResult | null>(null);
   const [history, setHistory] = useState<VoiceCommandResult[]>([]);
-  const [selectedResult, setSelectedResult] = useState<VoiceCommandResult | null>(null);
-  const [liveLevels, setLiveLevels] = useState<number[] | undefined>(undefined);
+  const [showTechDetails, setShowTechDetails] = useState(false);
 
   const recognitionRef = useRef<BrowserSpeechRecognitionLike | null>(null);
-  const mediaStreamRef = useRef<MediaStream | null>(null);
-  const audioCtxRef = useRef<AudioContext | null>(null);
-  const rafRef = useRef<number | null>(null);
   const timersRef = useRef<number[]>([]);
+  const silenceTimerRef = useRef<number | null>(null);
+  const stopFlushTimerRef = useRef<number | null>(null);
+  const spokenTextRef = useRef('');
+  const hasExecutedTurnRef = useRef(false);
+  const manualStopRequestedRef = useRef(false);
 
-  const clearPendingTimers = () => {
+  const clearTimers = () => {
     timersRef.current.forEach((id) => window.clearTimeout(id));
     timersRef.current = [];
-  };
-
-  const cleanupAudioCapture = () => {
-    if (rafRef.current !== null) {
-      cancelAnimationFrame(rafRef.current);
-      rafRef.current = null;
+    if (silenceTimerRef.current !== null) {
+      window.clearTimeout(silenceTimerRef.current);
+      silenceTimerRef.current = null;
     }
-    if (mediaStreamRef.current) {
-      mediaStreamRef.current.getTracks().forEach((track) => track.stop());
-      mediaStreamRef.current = null;
+    if (stopFlushTimerRef.current !== null) {
+      window.clearTimeout(stopFlushTimerRef.current);
+      stopFlushTimerRef.current = null;
     }
-    if (audioCtxRef.current) {
-      void audioCtxRef.current.close();
-      audioCtxRef.current = null;
-    }
-    setLiveLevels(undefined);
   };
 
   useEffect(() => {
     return () => {
-      clearPendingTimers();
+      clearTimers();
       recognitionRef.current?.stop();
-      cleanupAudioCapture();
       stopSpeaking();
     };
   }, []);
 
-  const runPipelineOnCommand = (
+  const executeCommand = (
     commandText: string,
     source: 'mock_demo' | 'browser_speech_api' = 'mock_demo'
   ) => {
     if (!commandText.trim()) return;
-    clearPendingTimers();
+    clearTimers();
     setErrorMessage(null);
     setLiveTranscript(commandText);
     setVoiceState('processing');
 
-    const t1 = window.setTimeout(() => {
-      setVoiceState('understanding');
-    }, 360);
-
-    const t2 = window.setTimeout(() => {
-      setVoiceState('executing');
-    }, 760);
-
+    const t1 = window.setTimeout(() => setVoiceState('understanding'), 240);
+    const t2 = window.setTimeout(() => setVoiceState('executing'), 500);
     const t3 = window.setTimeout(() => {
-      const result = analyzeVoiceCommand(
-        commandText,
-        activeLanguage,
-        voiceSettings.autoLanguageDetection,
-        source
-      );
+      void (async () => {
+        const requireConfirm = aiSettings.requireTaskConfirmation;
+        const result = analyzeVoiceCommand(
+          commandText,
+          activeLanguage,
+          voiceSettings.autoLanguageDetection,
+          source,
+          employees,
+          requireConfirm
+        );
 
-      setSelectedResult(result);
-      setHistory((prev) => [result, ...prev]);
+        if (result.effect?.scheduledMeeting) {
+          addScheduledMeeting(result.effect.scheduledMeeting);
+        }
+        if (result.effect?.dispatchedEmail) {
+          const savedEmail = await addDispatchedEmail(result.effect.dispatchedEmail);
+          result.effect.dispatchedEmail = savedEmail;
+          if (savedEmail.status === 'Sent via SMTP') {
+            result.assistantResponse = `${result.assistantResponse} Delivered via SMTP server.`;
+          }
+        }
+        if (result.effect?.reminder) {
+          addReminder(result.effect.reminder);
+        }
+        if (result.effect?.type === 'employee_added' && result.effect.matchedEmployees?.[0]) {
+          const { id: _unused, ...rest } = result.effect.matchedEmployees[0];
+          addEmployee(rest);
+        }
 
-      addConversation({
-        id: `conv-${Date.now()}`,
-        title: result.intent.replace(/_/g, ' '),
-        timestamp: new Date().toISOString().slice(0, 16).replace('T', ' '),
-        detectedLanguage: result.detectedLanguage,
-        userCommand: result.originalSpeech,
-        assistantResponse: result.assistantResponse,
-        intent: result.intent,
-        entities: result.entities,
-        taskExecutionResult: result.requiresConfirmation
-          ? 'Pending user confirmation'
-          : 'Simulated in frontend sandbox',
-        status: result.requiresConfirmation ? 'Requires Approval' : 'Simulated',
-        durationSec: 3.5,
-        isMock: true,
-      });
+        addConversation({
+          id: `conv-${Date.now()}`,
+          title: result.effect?.summaryTitle ?? result.intent.replace(/_/g, ' '),
+          timestamp: new Date().toISOString().slice(0, 16).replace('T', ' '),
+          detectedLanguage: result.detectedLanguage,
+          userCommand: result.originalSpeech,
+          assistantResponse: result.assistantResponse,
+          intent: result.intent,
+          entities: result.entities,
+          taskExecutionResult: result.requiresConfirmation
+            ? 'Awaiting confirmation'
+            : result.effect?.summaryTitle ?? 'Completed',
+          status: result.requiresConfirmation ? 'Requires Approval' : 'Completed',
+          durationSec: 2.8,
+          isMock: !backendConnected,
+        });
 
-      if (!result.requiresConfirmation) {
         addTask({
           id: `TSK-${Date.now().toString().slice(-4)}`,
-          taskName: result.proposedAction.slice(0, 62),
-          category: 'Project management',
+          taskName: result.effect?.summaryTitle ?? result.proposedAction.slice(0, 60),
+          category:
+            result.effect?.type === 'meeting_and_mail'
+              ? 'Meeting scheduling'
+              : result.effect?.type === 'email_employees'
+                ? 'Email automation'
+                : result.effect?.type === 'reminder_created'
+                  ? 'Reminders'
+                  : result.effect?.type === 'report_generated'
+                    ? 'Report generation'
+                    : 'Project management',
           originalVoiceCommand: result.originalSpeech,
           recognisedIntent: result.intent,
           entities: result.entities,
-          requestedBy: 'Riya Patel',
+          requestedBy: 'Admin',
           createdAt: new Date().toISOString().slice(0, 16).replace('T', ' '),
-          executionStatus: 'Completed',
-          approvalStatus: 'Auto-Authorized',
-          requiresConfirmation: false,
-          targetSystem: 'Frontend Sandbox',
-          notes: 'Simulated from Voice Assistant session.',
-          isMock: true,
+          executionStatus: result.requiresConfirmation ? 'Requires Approval' : 'Completed',
+          approvalStatus: result.requiresConfirmation ? 'Awaiting Approval' : 'Auto-Authorized',
+          requiresConfirmation: result.requiresConfirmation,
+          targetSystem: result.effect?.dispatchedEmail
+            ? `Employee Outbox (${result.effect.dispatchedEmail.recipients.length} recipients)`
+            : backendConnected
+              ? 'VoiceX FastAPI Backend'
+              : 'VoiceX Browser Workspace',
+          notes: result.proposedAction,
+          isMock: !backendConnected,
         });
-      }
 
-      if (voiceSettings.responseVoiceEnabled && !isMuted) {
-        setVoiceState('speaking');
-        const started = speakText(
-          result.assistantResponse,
-          result.detectedLanguage,
-          voiceSettings.speechSpeed,
-          voiceSettings.volume / 100,
-          () => setVoiceState('completed')
-        );
-        if (!started) {
-          const t4 = window.setTimeout(() => setVoiceState('completed'), 800);
-          timersRef.current.push(t4);
+        setLatestResult({ ...result });
+        setHistory((prev) => [{ ...result }, ...prev]);
+
+        if (voiceSettings.responseVoiceEnabled && !isMuted) {
+          setVoiceState('speaking');
+          const spoke = speakText(
+            result.assistantResponse,
+            result.detectedLanguage,
+            voiceSettings.speechSpeed,
+            voiceSettings.volume / 100,
+            () => setVoiceState('completed')
+          );
+          if (!spoke) {
+            const t4 = window.setTimeout(() => setVoiceState('completed'), 600);
+            timersRef.current.push(t4);
+          }
+        } else {
+          setVoiceState('completed');
         }
-      } else {
-        setVoiceState('completed');
-      }
-    }, 1180);
+      })();
+    }, 760);
 
     timersRef.current.push(t1, t2, t3);
   };
 
-  const startLiveMicrophone = async () => {
+  const startLiveMicrophone = () => {
     if (isMuted) {
-      setErrorMessage('Microphone is muted. Unmute before starting voice capture.');
+      setErrorMessage('Microphone is muted. Unmute first to speak.');
       setVoiceState('error');
       return;
     }
 
-    clearPendingTimers();
+    const RecognitionCtor = getSpeechRecognitionConstructor();
+    if (!RecognitionCtor) {
+      setErrorMessage(
+        'Live Speech Recognition requires Google Chrome or Microsoft Edge. Please type your instruction in the box below.'
+      );
+      setVoiceState('error');
+      return;
+    }
+
+    clearTimers();
     stopSpeaking();
     setErrorMessage(null);
+    spokenTextRef.current = '';
+    hasExecutedTurnRef.current = false;
+    manualStopRequestedRef.current = false;
     setLiveTranscript('');
+    setMicHint('Starting microphone...');
     setVoiceState('listening');
 
-    // Start live Web Audio amplitude meter if microphone is permitted
-    try {
-      if (navigator.mediaDevices?.getUserMedia) {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        mediaStreamRef.current = stream;
-        const audioCtx = new AudioContext();
-        audioCtxRef.current = audioCtx;
-        const source = audioCtx.createMediaStreamSource(stream);
-        const analyser = audioCtx.createAnalyser();
-        analyser.fftSize = 64;
-        source.connect(analyser);
-        const dataArray = new Uint8Array(analyser.frequencyBinCount);
+    const recognition = new RecognitionCtor();
+    const langObj = SUPPORTED_LANGUAGES.find((l) => l.code === activeLanguage);
+    recognition.lang = langObj?.speechRecognitionLang ?? 'en-IN';
+    recognition.continuous = true;
+    recognition.interimResults = true;
 
-        const updateBars = () => {
-          analyser.getByteFrequencyData(dataArray);
-          const levels = Array.from({ length: 32 }, (_, idx) => {
-            const val = dataArray[idx % dataArray.length] ?? 0;
-            return Math.max(14, Math.round((val / 255) * 95));
-          });
-          setLiveLevels(levels);
-          rafRef.current = requestAnimationFrame(updateBars);
-        };
-        updateBars();
+    let finalCaptured = '';
+
+    recognition.onstart = () => {
+      setMicHint('Microphone active — speak your command clearly...');
+    };
+
+    recognition.onspeechstart = () => {
+      setMicHint('Hearing your voice...');
+    };
+
+    recognition.onresult = (event) => {
+      let interim = '';
+      for (let i = event.resultIndex; i < event.results.length; i += 1) {
+        const transcript = event.results[i][0]?.transcript ?? '';
+        if (event.results[i].isFinal) {
+          finalCaptured = `${finalCaptured} ${transcript}`.trim();
+        } else {
+          interim = `${interim} ${transcript}`.trim();
+        }
       }
-    } catch {
-      // Proceed gracefully with simulated waveform if mic permission is denied or unavailable
-    }
+      const combined = `${finalCaptured} ${interim}`.trim();
+      if (combined) {
+        spokenTextRef.current = combined;
+        setLiveTranscript(combined);
+        setMicHint('Listening...');
+      }
 
-    const RecognitionCtor = getSpeechRecognitionConstructor();
-    if (RecognitionCtor) {
-      const recognition = new RecognitionCtor();
-      const langObj = SUPPORTED_LANGUAGES.find((l) => l.code === activeLanguage);
-      recognition.lang = langObj?.speechRecognitionLang ?? 'en-IN';
-      recognition.continuous = false;
-      recognition.interimResults = true;
-
-      let finalCaptured = '';
-      recognition.onresult = (event) => {
-        let interim = '';
-        for (let i = event.resultIndex; i < event.results.length; i += 1) {
-          const transcript = event.results[i][0]?.transcript ?? '';
-          if (event.results[i].isFinal) {
-            finalCaptured += transcript;
-          } else {
-            interim += transcript;
+      if (silenceTimerRef.current !== null) {
+        window.clearTimeout(silenceTimerRef.current);
+      }
+      if (finalCaptured && !hasExecutedTurnRef.current) {
+        silenceTimerRef.current = window.setTimeout(() => {
+          manualStopRequestedRef.current = true;
+          try {
+            recognition.stop();
+          } catch {
+            // ignore
           }
-        }
-        setLiveTranscript((finalCaptured || interim).trim());
-      };
-
-      recognition.onerror = (evt) => {
-        cleanupAudioCapture();
-        if (evt.error === 'not-allowed' || evt.error === 'service-not-allowed') {
-          setErrorMessage(
-            'Browser microphone permission denied. You can use text input or click an example command below.'
-          );
-          setVoiceState('error');
-        } else {
-          // Graceful fallback to idle or allow user to re-try
-          setErrorMessage(
-            `Speech recognition reported "${evt.error}". Use text input or an example command to test.`
-          );
-          setVoiceState('error');
-        }
-      };
-
-      recognition.onend = () => {
-        cleanupAudioCapture();
-        if (finalCaptured.trim()) {
-          runPipelineOnCommand(finalCaptured.trim(), 'browser_speech_api');
-        } else {
-          setVoiceState((prev) => (prev === 'listening' ? 'idle' : prev));
-        }
-      };
-
-      recognitionRef.current = recognition;
-      try {
-        recognition.start();
-        return;
-      } catch {
-        // Fallback below
+        }, 1500);
       }
-    }
+    };
 
-    // Fallback when Web Speech API is unavailable: prompt user with live simulated listening
-    setLiveTranscript('Listening in demo mode... click Stop or select an example command.');
+    recognition.onerror = (evt) => {
+      clearTimers();
+      setMicHint('');
+      if (evt.error === 'aborted' && hasExecutedTurnRef.current) {
+        return;
+      }
+      if (evt.error === 'no-speech') {
+        setErrorMessage(
+          'No speech was detected by your microphone. Check Windows mic input device or type your command below.'
+        );
+      } else if (evt.error === 'not-allowed' || evt.error === 'service-not-allowed') {
+        setErrorMessage(
+          'Microphone permission is blocked. Click the lock/mic icon in your browser address bar to allow microphone access.'
+        );
+      } else if (evt.error === 'network') {
+        setErrorMessage(
+          'Browser speech recognition could not reach speech servers (common in offline/restricted networks or Brave). Use Chrome/Edge online or type below.'
+        );
+      } else if (evt.error === 'audio-capture') {
+        setErrorMessage(
+          'No active microphone hardware found. Connect a microphone or type your instruction below.'
+        );
+      } else {
+        setErrorMessage(
+          `Speech recognition error (${evt.error}). Try speaking again or type below.`
+        );
+      }
+      setVoiceState('error');
+    };
+
+    recognition.onend = () => {
+      if (stopFlushTimerRef.current !== null) {
+        window.clearTimeout(stopFlushTimerRef.current);
+        stopFlushTimerRef.current = null;
+      }
+      if (silenceTimerRef.current !== null) {
+        window.clearTimeout(silenceTimerRef.current);
+        silenceTimerRef.current = null;
+      }
+      setMicHint('');
+      const captured = spokenTextRef.current.trim();
+      if (captured && !hasExecutedTurnRef.current) {
+        hasExecutedTurnRef.current = true;
+        executeCommand(captured, 'browser_speech_api');
+      } else if (manualStopRequestedRef.current && !hasExecutedTurnRef.current) {
+        setErrorMessage(
+          'No speech was heard before stopping. Make sure your browser mic permission is enabled and speak after "Microphone active" appears.'
+        );
+        setVoiceState('idle');
+      } else {
+        setVoiceState((prev) => (prev === 'listening' ? 'idle' : prev));
+      }
+    };
+
+    recognitionRef.current = recognition;
+    try {
+      recognition.start();
+    } catch {
+      setMicHint('');
+      setErrorMessage('Could not start microphone capture. Check browser permissions or type below.');
+      setVoiceState('error');
+    }
   };
 
   const stopRecording = () => {
-    recognitionRef.current?.stop();
-    cleanupAudioCapture();
-    if (
-      liveTranscript &&
-      !liveTranscript.startsWith('Listening in demo mode') &&
-      voiceState === 'listening'
-    ) {
-      runPipelineOnCommand(liveTranscript, 'browser_speech_api');
-    } else if (voiceState === 'listening') {
-      const sample =
-        EXAMPLE_VOICE_COMMANDS.find((c) => c.language === activeLanguage) ??
-        EXAMPLE_VOICE_COMMANDS[0];
-      runPipelineOnCommand(sample.text, 'mock_demo');
-    } else {
-      setVoiceState('idle');
+    manualStopRequestedRef.current = true;
+    const capturedNow = spokenTextRef.current.trim();
+    if (capturedNow && !hasExecutedTurnRef.current) {
+      hasExecutedTurnRef.current = true;
+      try {
+        recognitionRef.current?.stop();
+      } catch {
+        // ignore
+      }
+      executeCommand(capturedNow, 'browser_speech_api');
+      return;
     }
+
+    // Wait briefly for SpeechRecognition.stop() to flush final onresult -> onend
+    setVoiceState('processing');
+    setMicHint('Finalizing captured speech...');
+    try {
+      recognitionRef.current?.stop();
+    } catch {
+      // ignore
+    }
+
+    stopFlushTimerRef.current = window.setTimeout(() => {
+      const flushed = spokenTextRef.current.trim();
+      setMicHint('');
+      if (flushed && !hasExecutedTurnRef.current) {
+        hasExecutedTurnRef.current = true;
+        executeCommand(flushed, 'browser_speech_api');
+      } else if (!hasExecutedTurnRef.current) {
+        setErrorMessage(
+          'No speech was detected. Please allow browser microphone access, speak clearly while "Microphone active" is shown, or type below.'
+        );
+        setVoiceState('idle');
+      }
+    }, 1200);
   };
 
-  const handleToggleMic = () => {
-    if (voiceState === 'listening') {
-      stopRecording();
-    } else {
-      void startLiveMicrophone();
-    }
+  const handleConfirmPending = (result: VoiceCommandResult) => {
+    void (async () => {
+      if (result.effect?.dispatchedEmail) {
+        await confirmDispatchedEmail(result.effect.dispatchedEmail.id);
+      }
+      const updated: VoiceCommandResult = {
+        ...result,
+        executionStatus: 'simulated_completed',
+        assistantResponse: result.effect?.dispatchedEmail
+          ? `Confirmed. Dispatched email to ${result.effect.dispatchedEmail.recipients.length} employees.`
+          : 'Confirmed and completed.',
+        effect: result.effect?.dispatchedEmail
+          ? {
+              ...result.effect,
+              dispatchedEmail: {
+                ...result.effect.dispatchedEmail,
+                status: backendConnected && smtpConfigured ? 'Sent via SMTP' : 'Dispatched (Sandbox)',
+                recipients: result.effect.dispatchedEmail.recipients.map((r) => ({
+                  ...r,
+                  deliveryStatus:
+                    backendConnected && smtpConfigured ? 'Sent via SMTP' : 'Sent (Demo Outbox)',
+                })),
+              },
+            }
+          : result.effect,
+      };
+      setLatestResult(updated);
+      setHistory((prev) => prev.map((h) => (h.id === result.id ? updated : h)));
+      addAuditLog({
+        actor: 'Admin',
+        action: `Confirmed ${result.intent}`,
+        target: result.effect?.summaryTitle ?? 'Voice Task',
+        outcome: 'Allowed',
+      });
+    })();
   };
 
   const handleTextSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!textInput.trim()) return;
-    const text = textInput.trim();
+    const cmd = textInput.trim();
     setTextInput('');
-    runPipelineOnCommand(text, 'mock_demo');
+    executeCommand(cmd, 'mock_demo');
   };
 
-  const handleConfirmAction = (result: VoiceCommandResult) => {
-    const updated: VoiceCommandResult = {
-      ...result,
-      executionStatus: 'simulated_completed',
-      assistantResponse:
-        'Action confirmed and staged in Task Automation (Sandbox). Connect FastAPI connectors for live external execution.',
-    };
-    setSelectedResult(updated);
-    setHistory((prev) => prev.map((item) => (item.id === result.id ? updated : item)));
-
-    addTask({
-      id: `TSK-${Date.now().toString().slice(-4)}`,
-      taskName: result.proposedAction.slice(0, 62),
-      category: 'Email automation',
-      originalVoiceCommand: result.originalSpeech,
-      recognisedIntent: result.intent,
-      entities: result.entities,
-      requestedBy: 'Riya Patel',
-      createdAt: new Date().toISOString().slice(0, 16).replace('T', ' '),
-      executionStatus: 'Completed',
-      approvalStatus: 'Approved',
-      requiresConfirmation: true,
-      targetSystem: 'Frontend Sandbox (Approved by User)',
-      notes: 'Explicitly confirmed inside Voice Assistant inspector.',
-      isMock: true,
-    });
-
-    addAuditLog({
-      actor: 'Riya Patel (Admin)',
-      action: `Confirmed voice action: ${result.intent}`,
-      target: result.proposedAction.slice(0, 48),
-      outcome: 'Allowed',
-    });
-  };
-
-  const handleCancelAction = (result: VoiceCommandResult) => {
-    const updated: VoiceCommandResult = {
-      ...result,
-      executionStatus: 'cancelled',
-      assistantResponse: 'Action cancelled before execution. No external system was modified.',
-    };
-    setSelectedResult(updated);
-    setHistory((prev) => prev.map((item) => (item.id === result.id ? updated : item)));
-  };
-
-  const handleClearConversation = () => {
-    clearPendingTimers();
-    stopSpeaking();
-    setHistory([]);
-    setSelectedResult(null);
-    setLiveTranscript('');
-    setErrorMessage(null);
-    setVoiceState('idle');
+  const buildMailtoHref = (result: VoiceCommandResult): string | null => {
+    const email = result.effect?.dispatchedEmail;
+    if (!email || email.recipients.length === 0) return null;
+    const toList = email.recipients.map((r) => r.email).join(',');
+    return `mailto:${toList}?subject=${encodeURIComponent(email.subject)}&body=${encodeURIComponent(email.body)}`;
   };
 
   return (
-    <div className="space-y-5">
-      <PageHeader
-        title="Voice Assistant"
-        description="Multilingual enterprise command console supporting English, Indian English, Hindi, Gujarati, and code-switching."
-        badgeText="Interactive Sandbox"
-        actions={
+    <div className="space-y-6">
+      {/* Header matching EmployeeHub */}
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div>
+          <p className="mb-1.5 text-[11px] font-bold tracking-[1.2px] text-[#2878d0] uppercase">
+            VOICE TASK AUTOMATION
+          </p>
+          <h1 className="text-2xl font-bold tracking-tight text-[#172b4d] sm:text-3xl dark:text-slate-100">
+            Voice Assistant
+          </h1>
+          <p className="mt-1 text-sm text-[#718099] dark:text-slate-400">
+            Speak or type an instruction to schedule meetings, email employees, set reminders, or look up your team.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
-            onClick={handleClearConversation}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            onClick={() => void refreshBackend()}
+            className="flex items-center gap-2 rounded-xl border border-[#e6eaf1] bg-white px-3.5 py-2.5 text-xs font-semibold shadow-2xs transition-colors hover:border-[#cfe0f5] dark:border-slate-800 dark:bg-slate-900"
+            title="Click to re-check FastAPI backend status"
           >
-            <Trash2 className="h-3.5 w-3.5" />
-            Clear Conversation
-          </button>
-        }
-      />
-
-      <DemoBanner
-        title="Voice Execution Boundary"
-        message="Microphone capture uses your browser's Web Speech API when available, paired with sandbox intent simulation. Sensitive actions require confirmation and are staged locally without mutating live enterprise systems."
-      />
-
-      {/* State & Controls Strip */}
-      <Card padding="sm">
-        <div className="flex flex-col justify-between gap-3 lg:flex-row lg:items-center">
-          <VoiceStateBadge state={voiceState} />
-
-          {/* Interactive State Preview Pills */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="mr-1 text-[11px] font-medium text-slate-400">
-              Preview State:
-            </span>
-            {ALL_STATES.map((item) => (
-              <button
-                key={item.state}
-                type="button"
-                onClick={() => {
-                  clearPendingTimers();
-                  if (item.state === 'error') {
-                    setErrorMessage(
-                      'Simulated microphone/ASR timeout. Check audio device or retry.'
-                    );
-                  } else {
-                    setErrorMessage(null);
-                  }
-                  setVoiceState(item.state);
-                }}
-                className={`rounded-md px-2 py-1 text-[11px] font-medium transition-colors ${
-                  voiceState === item.state
-                    ? 'bg-blue-900 text-white'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-        </div>
-      </Card>
-
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
-        {/* Left: Interactive Voice Console */}
-        <div className="space-y-5 xl:col-span-6">
-          <Card>
-            <CardHeader
-              title="Voice Input Console"
-              subtitle="Select language & voice profile, then speak or type a command"
+            <span
+              className={`h-2 w-2 rounded-full ${
+                backendConnected && smtpConfigured
+                  ? 'bg-emerald-500'
+                  : backendConnected
+                    ? 'bg-[#2878d0]'
+                    : 'bg-amber-500'
+              }`}
             />
+            <span className="text-[#1d2c46] dark:text-slate-200">
+              {backendConnected && smtpConfigured
+                ? 'Backend + SMTP Live'
+                : backendConnected
+                  ? 'Backend Connected'
+                  : 'Browser Mode'}
+            </span>
+          </button>
 
-            {/* Language & Voice selectors */}
-            <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
-                <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
-                  Input Language
-                </label>
-                <select
-                  value={activeLanguage}
-                  onChange={(e) => setActiveLanguage(e.target.value as typeof activeLanguage)}
-                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 focus:border-blue-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                >
-                  {SUPPORTED_LANGUAGES.map((lang) => (
-                    <option key={lang.code} value={lang.code}>
-                      {lang.label} ({lang.nativeName})
-                    </option>
-                  ))}
-                </select>
-              </div>
+          <Link
+            to="/employees"
+            className="flex items-center gap-3 rounded-xl border border-[#e6eaf1] bg-white px-4 py-2.5 shadow-2xs transition-colors hover:border-[#cfe0f5] dark:border-slate-800 dark:bg-slate-900"
+          >
+            <span className="text-xl font-bold text-[#1d2c46] dark:text-slate-100">
+              {employees.length}
+            </span>
+            <span className="text-xs font-medium text-[#718099] dark:text-slate-400">
+              Employees
+            </span>
+          </Link>
 
-              <div>
-                <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
-                  Response Voice
-                </label>
-                <select
-                  value={voiceSettings.selectedVoiceId}
-                  onChange={(e) =>
-                    setVoiceSettings((prev) => ({
-                      ...prev,
-                      selectedVoiceId: e.target.value,
-                    }))
-                  }
-                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 focus:border-blue-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                >
-                  {VOICE_PROFILES.map((vp) => (
-                    <option key={vp.id} value={vp.id}>
-                      {vp.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
+          <Link
+            to="/tasks"
+            className="flex items-center gap-3 rounded-xl border border-[#e6eaf1] bg-white px-4 py-2.5 shadow-2xs transition-colors hover:border-[#cfe0f5] dark:border-slate-800 dark:bg-slate-900"
+          >
+            <span className="text-xl font-bold text-[#2878d0]">
+              {dispatchedEmails.length}
+            </span>
+            <span className="text-xs font-medium text-[#718099] dark:text-slate-400">
+              Mails Sent
+            </span>
+          </Link>
+        </div>
+      </div>
+
+      {/* Main Two-Column Clean Layout */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        {/* Left: Simple Voice Console */}
+        <div className="space-y-4 lg:col-span-5">
+          <div className="rounded-2xl border border-[#e6eaf1] bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+            <div className="mb-4 flex items-center justify-between gap-2">
+              <VoiceStateBadge state={voiceState} />
             </div>
 
-            {/* Large Animated Microphone Button */}
+            {/* Mic Button */}
             <div className="flex flex-col items-center py-4">
               <div className="relative flex items-center justify-center">
                 {voiceState === 'listening' && !isMuted && (
                   <motion.span
                     initial={{ scale: 0.9, opacity: 0.6 }}
-                    animate={{ scale: 1.45, opacity: 0 }}
+                    animate={{ scale: 1.4, opacity: 0 }}
                     transition={{ repeat: Infinity, duration: 1.4, ease: 'easeOut' }}
-                    className="absolute h-24 w-24 rounded-full bg-blue-200 dark:bg-blue-800/50"
+                    className="absolute h-24 w-24 rounded-full bg-[#2878d0]/25"
                   />
                 )}
-
                 <motion.button
                   type="button"
                   whileTap={{ scale: 0.96 }}
-                  onClick={handleToggleMic}
-                  className={`relative z-10 flex h-24 w-24 flex-col items-center justify-center rounded-full border-4 shadow-sm transition-colors ${
+                  onClick={() =>
                     voiceState === 'listening'
-                      ? 'border-blue-200 bg-blue-700 text-white hover:bg-blue-800'
+                      ? stopRecording()
+                      : startLiveMicrophone()
+                  }
+                  className={`relative z-10 flex h-24 w-24 items-center justify-center rounded-full border-4 shadow-sm transition-colors ${
+                    voiceState === 'listening'
+                      ? 'border-[#cfe0f5] bg-[#1e65b1] text-white'
                       : isMuted
                         ? 'border-slate-200 bg-slate-100 text-slate-400 dark:border-slate-700 dark:bg-slate-800'
-                        : 'border-blue-100 bg-blue-900 text-white hover:bg-blue-800 dark:border-blue-900'
+                        : 'border-[#eaf3ff] bg-[#2878d0] text-white hover:bg-[#1e65b1]'
                   }`}
-                  aria-label={
-                    voiceState === 'listening' ? 'Stop recording' : 'Start recording'
-                  }
+                  aria-label={voiceState === 'listening' ? 'Stop listening' : 'Start listening'}
                 >
                   {voiceState === 'listening' ? (
                     <Square className="h-7 w-7 fill-current" />
@@ -525,61 +601,21 @@ export function VoiceAssistantPage() {
                 </motion.button>
               </div>
 
-              <p className="mt-3 text-xs font-medium text-slate-700 dark:text-slate-300">
+              <p className="mt-3 text-xs font-semibold text-[#435570] dark:text-slate-300">
                 {voiceState === 'listening'
-                  ? 'Listening... click to stop & process'
-                  : isMuted
-                    ? 'Microphone muted'
-                    : 'Click microphone to start speaking'}
+                  ? 'Listening... click to stop and run task'
+                  : 'Tap microphone and say what you want to do'}
               </p>
 
-              {/* Quick Controls Row */}
-              <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+              {/* Simple Controls */}
+              <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
                 <button
                   type="button"
-                  onClick={handleToggleMic}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                  onClick={() => setIsMuted((m) => !m)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#dce5f0] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#435570] hover:bg-[#f3f6fa] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                 >
-                  {voiceState === 'listening' ? (
-                    <>
-                      <Square className="h-3.5 w-3.5 text-rose-600" />
-                      Stop Recording
-                    </>
-                  ) : (
-                    <>
-                      <Mic className="h-3.5 w-3.5 text-blue-700" />
-                      Start Recording
-                    </>
-                  )}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsMuted((prev) => !prev);
-                    if (voiceState === 'listening') {
-                      recognitionRef.current?.stop();
-                      cleanupAudioCapture();
-                      setVoiceState('idle');
-                    }
-                  }}
-                  className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
-                    isMuted
-                      ? 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200'
-                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
-                  }`}
-                >
-                  {isMuted ? (
-                    <>
-                      <MicOff className="h-3.5 w-3.5" />
-                      Unmute Mic
-                    </>
-                  ) : (
-                    <>
-                      <Mic className="h-3.5 w-3.5" />
-                      Mute Mic
-                    </>
-                  )}
+                  {isMuted ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5 text-[#2878d0]" />}
+                  {isMuted ? 'Unmute' : 'Mute'}
                 </button>
 
                 <button
@@ -592,173 +628,395 @@ export function VoiceAssistantPage() {
                       responseVoiceEnabled: next,
                     }));
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#dce5f0] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#435570] hover:bg-[#f3f6fa] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                 >
                   {voiceSettings.responseVoiceEnabled ? (
-                    <>
-                      <Volume2 className="h-3.5 w-3.5 text-blue-700" />
-                      Voice Reply On
-                    </>
+                    <Volume2 className="h-3.5 w-3.5 text-[#2878d0]" />
                   ) : (
-                    <>
-                      <VolumeX className="h-3.5 w-3.5 text-slate-400" />
-                      Voice Reply Muted
-                    </>
+                    <VolumeX className="h-3.5 w-3.5" />
                   )}
+                  {voiceSettings.responseVoiceEnabled ? 'Voice On' : 'Voice Off'}
                 </button>
+
+                <select
+                  value={activeLanguage}
+                  onChange={(e) => setActiveLanguage(e.target.value as typeof activeLanguage)}
+                  className="rounded-lg border border-[#dce5f0] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#435570] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                >
+                  {SUPPORTED_LANGUAGES.map((l) => (
+                    <option key={l.code} value={l.code}>
+                      {l.label}
+                    </option>
+                  ))}
+                </select>
               </div>
             </div>
 
-            {/* Real-Time Waveform */}
-            <div className="mt-2">
-              <AudioWaveform
-                state={voiceState}
-                isMuted={isMuted}
-                liveLevels={liveLevels}
-              />
-            </div>
+            <AudioWaveform state={voiceState} isMuted={isMuted} />
 
-            {/* Live Speech Transcription */}
-            <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 dark:border-slate-800 dark:bg-slate-950/40">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
-                  Live Speech Transcription
-                </span>
-                <Badge variant="navy">{getLanguageShortCode(activeLanguage)}</Badge>
+            {/* Live Transcript */}
+            <div className="mt-4 rounded-xl border border-[#e6eaf1] bg-[#f8fafd] px-3.5 py-2.5 dark:border-slate-800 dark:bg-slate-950/50">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[11px] font-semibold text-[#8591a5] uppercase">
+                  Recognised Command
+                </p>
+                {micHint && (
+                  <span className="text-[11px] font-semibold text-[#2878d0]">
+                    {micHint}
+                  </span>
+                )}
               </div>
-              <p className="mt-1.5 min-h-[1.5rem] text-sm text-slate-900 dark:text-slate-100">
+              <p className="mt-1 min-h-[1.25rem] text-sm font-medium text-[#172b4d] dark:text-slate-100">
                 {liveTranscript || (
-                  <span className="text-slate-400">
-                    Speech transcript will appear here as you speak or test a command...
+                  <span className="font-normal text-[#8591a5]">
+                    {micHint || 'e.g. "Fix a meeting tomorrow at 11 AM and mail all employees"'}
                   </span>
                 )}
               </p>
             </div>
 
             {errorMessage && (
-              <div className="mt-3 flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                <span>{errorMessage}</span>
-              </div>
+              <p className="mt-2.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+                {errorMessage}
+              </p>
             )}
 
-            {/* Text Input Fallback */}
-            <form onSubmit={handleTextSubmit} className="mt-4 flex gap-2">
+            {/* Type Command */}
+            <form onSubmit={handleTextSubmit} className="mt-3 flex gap-2">
               <input
                 type="text"
                 value={textInput}
                 onChange={(e) => setTextInput(e.target.value)}
-                placeholder="Type a voice command in English, Hindi, Gujarati, or code-switch..."
-                className="flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                placeholder="Or type any instruction here..."
+                className="flex-1 rounded-lg border border-[#dce5f0] bg-white px-3 py-2 text-sm text-[#172b4d] placeholder-[#8591a5] focus:border-[#2878d0] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
               />
               <button
                 type="submit"
-                className="inline-flex items-center gap-1.5 rounded-lg bg-blue-900 px-4 py-2 text-xs font-medium text-white hover:bg-blue-800"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#2878d0] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#1e65b1]"
               >
                 <Send className="h-3.5 w-3.5" />
-                Send
+                Run
               </button>
             </form>
-          </Card>
 
-          {/* Example Multilingual Commands */}
-          <Card>
-            <CardHeader
-              title="Multilingual Example Commands"
-              subtitle="Click any prompt to run the full VoiceX recognition, NLU, and action pipeline"
-            />
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {EXAMPLE_VOICE_COMMANDS.map((cmd) => (
+            {/* Confirmation policy toggle */}
+            <label className="mt-3 flex items-center justify-between rounded-lg border border-[#e6eaf1] bg-[#f8fafd] px-3 py-2 text-xs text-[#435570] dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-300">
+              <span>Ask confirmation before sending emails</span>
+              <input
+                type="checkbox"
+                checked={aiSettings.requireTaskConfirmation}
+                onChange={(e) =>
+                  setAiSettings((prev) => ({
+                    ...prev,
+                    requireTaskConfirmation: e.target.checked,
+                  }))
+                }
+                className="h-4 w-4 rounded accent-[#2878d0]"
+              />
+            </label>
+          </div>
+
+          {/* Clickable Quick Tasks */}
+          <div className="rounded-2xl border border-[#e6eaf1] bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+            <p className="mb-2.5 text-xs font-bold tracking-wider text-[#2878d0] uppercase">
+              Try Saying or Clicking
+            </p>
+            <div className="space-y-1.5">
+              {QUICK_PROMPTS.map((item) => (
                 <button
-                  key={cmd.id}
+                  key={item.text}
                   type="button"
-                  onClick={() => runPipelineOnCommand(cmd.text, 'mock_demo')}
-                  className="flex items-start justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2 text-left text-xs transition-colors hover:border-blue-300 hover:bg-blue-50/60 dark:border-slate-800 dark:bg-slate-800/50 dark:hover:border-blue-800"
+                  onClick={() => executeCommand(item.text, 'mock_demo')}
+                  className="flex w-full items-center justify-between gap-2 rounded-lg border border-[#e6eaf1] bg-[#f8fafd] px-3 py-2 text-left text-xs font-medium text-[#172b4d] transition-colors hover:border-[#cfe0f5] hover:bg-[#edf5ff] dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-200"
                 >
-                  <span className="font-medium text-slate-800 dark:text-slate-200">
-                    "{cmd.text}"
-                  </span>
-                  <Badge variant="navy" className="shrink-0">
-                    {getLanguageShortCode(cmd.language)}
-                  </Badge>
+                  <span>"{item.label}"</span>
+                  <Badge variant="info">{item.tag}</Badge>
                 </button>
               ))}
             </div>
-          </Card>
+          </div>
         </div>
 
-        {/* Right: Inspector + Session Conversation History */}
-        <div className="space-y-5 xl:col-span-6">
-          <CommandInspector
-            result={selectedResult}
-            onConfirmAction={handleConfirmAction}
-            onCancelAction={handleCancelAction}
-          />
-
-          <Card>
-            <CardHeader
-              title="Session Conversation History"
-              subtitle="Select any turn to inspect its NLU breakdown and action status"
-              action={<Badge variant="neutral">{history.length} turns</Badge>}
-            />
-
-            {history.length === 0 ? (
-              <p className="rounded-lg border border-dashed border-slate-200 py-8 text-center text-xs text-slate-500 dark:border-slate-800">
-                No turns in this session yet. Try speaking or clicking an example command.
-              </p>
-            ) : (
-              <div className="max-h-80 space-y-2.5 overflow-y-auto pr-1">
-                {history.map((item) => {
-                  const isActive = selectedResult?.id === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => setSelectedResult(item)}
-                      className={`w-full rounded-xl border p-3 text-left text-xs transition-colors ${
-                        isActive
-                          ? 'border-blue-300 bg-blue-50/70 dark:border-blue-700 dark:bg-blue-950/40'
-                          : 'border-slate-200 bg-white hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:hover:bg-slate-800/60'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-slate-900 dark:text-slate-100">
-                          {item.originalSpeech}
-                        </span>
-                        <span className="shrink-0 text-[11px] text-slate-400">
-                          {item.timestamp}
-                        </span>
-                      </div>
-                      <p className="mt-1 line-clamp-2 text-slate-600 dark:text-slate-400">
-                        {item.assistantResponse}
-                      </p>
-                      <div className="mt-2 flex flex-wrap items-center gap-2">
-                        <Badge variant="navy">
-                          {getLanguageShortCode(item.detectedLanguage)}
-                        </Badge>
-                        <Badge variant="neutral">{item.intent}</Badge>
-                        <Badge
-                          variant={
-                            item.executionStatus === 'pending_confirmation'
-                              ? 'warning'
-                              : item.executionStatus === 'cancelled'
-                                ? 'neutral'
-                                : 'success'
-                          }
-                        >
-                          {item.executionStatus === 'pending_confirmation'
-                            ? 'Requires Approval'
-                            : item.executionStatus === 'cancelled'
-                              ? 'Cancelled'
-                              : 'Simulated'}
-                        </Badge>
-                      </div>
-                    </button>
-                  );
-                })}
+        {/* Right: Task Execution Result & Employee Mail Preview */}
+        <div className="space-y-4 lg:col-span-7">
+          {!latestResult ? (
+            <div className="flex min-h-[420px] flex-col items-center justify-center rounded-2xl border border-dashed border-[#d7dfeb] bg-white p-8 text-center dark:border-slate-800 dark:bg-slate-900">
+              <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-[#edf5ff] text-[#2878d0]">
+                <Mail className="h-5 w-5" />
               </div>
-            )}
-          </Card>
+              <h2 className="text-base font-bold text-[#172b4d] dark:text-slate-100">
+                Ready to perform your task
+              </h2>
+              <p className="mt-1.5 max-w-md text-xs leading-relaxed text-[#718099] dark:text-slate-400">
+                Speak or click a command like <span className="font-semibold text-[#172b4d] dark:text-slate-200">"Fix a meeting tomorrow at 11 AM and mail all employees"</span>. The assistant will schedule the meeting and send invitation emails to your Employee Directory.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {/* Primary Assistant Reply */}
+              <div className="rounded-2xl border border-[#e6eaf1] bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <p className="text-[11px] font-bold tracking-wider text-[#2878d0] uppercase">
+                      Task Result
+                    </p>
+                    <h2 className="mt-0.5 text-lg font-bold text-[#172b4d] dark:text-slate-100">
+                      {latestResult.effect?.summaryTitle ?? 'Task Completed'}
+                    </h2>
+                  </div>
+                  <Badge
+                    variant={
+                      latestResult.executionStatus === 'pending_confirmation'
+                        ? 'warning'
+                        : 'success'
+                    }
+                  >
+                    {latestResult.executionStatus === 'pending_confirmation'
+                      ? 'Needs Approval'
+                      : 'Completed'}
+                  </Badge>
+                </div>
+
+                <div className="mt-3 rounded-xl border border-[#dce8f8] bg-[#edf5ff]/70 p-3.5 text-sm text-[#172b4d] dark:border-blue-900/50 dark:bg-blue-950/40 dark:text-slate-100">
+                  {latestResult.assistantResponse}
+                </div>
+
+                {/* Confirmation Action if enabled */}
+                {latestResult.executionStatus === 'pending_confirmation' && (
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleConfirmPending(latestResult)}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#2878d0] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1e65b1]"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      Approve & Dispatch Emails
+                    </button>
+                  </div>
+                )}
+
+                {/* Scheduled Meeting Box */}
+                {latestResult.effect?.scheduledMeeting && (
+                  <div className="mt-4 rounded-xl border border-[#e6eaf1] bg-[#f8fafd] p-4 text-xs dark:border-slate-800 dark:bg-slate-800/40">
+                    <div className="flex items-center gap-2 font-bold text-[#172b4d] dark:text-slate-100">
+                      <Calendar className="h-4 w-4 text-[#2878d0]" />
+                      <span>{latestResult.effect.scheduledMeeting.title}</span>
+                    </div>
+                    <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                      <div>
+                        <span className="text-[#8591a5]">Date: </span>
+                        <span className="font-semibold text-[#172b4d] dark:text-slate-200">
+                          {latestResult.effect.scheduledMeeting.date}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-[#8591a5]">Time: </span>
+                        <span className="font-semibold text-[#172b4d] dark:text-slate-200">
+                          {latestResult.effect.scheduledMeeting.time}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-[#8591a5]">Invited: </span>
+                        <span className="font-semibold text-[#172b4d] dark:text-slate-200">
+                          {latestResult.effect.scheduledMeeting.attendeeScope}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Dispatched Employee Emails Box */}
+                {latestResult.effect?.dispatchedEmail && (
+                  <div className="mt-4 rounded-xl border border-[#e6eaf1] bg-white p-4 text-xs dark:border-slate-800 dark:bg-slate-900">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e6eaf1] pb-3 dark:border-slate-800">
+                      <div className="flex items-center gap-2">
+                        <Mail className="h-4 w-4 text-[#2878d0]" />
+                        <span className="font-bold text-[#172b4d] dark:text-slate-100">
+                          {latestResult.effect.dispatchedEmail.subject}
+                        </span>
+                      </div>
+
+                      {buildMailtoHref(latestResult) && (
+                        <a
+                          href={buildMailtoHref(latestResult) ?? '#'}
+                          className="inline-flex items-center gap-1 rounded-lg border border-[#dce5f0] px-2.5 py-1 text-[11px] font-semibold text-[#2878d0] hover:bg-[#edf5ff] dark:border-slate-700"
+                        >
+                          <ExternalLink className="h-3 w-3" />
+                          Open in Email App
+                        </a>
+                      )}
+                    </div>
+
+                    <p className="mt-2.5 whitespace-pre-line rounded-lg bg-[#f8fafd] p-3 text-[11px] leading-relaxed text-[#435570] dark:bg-slate-800/50 dark:text-slate-300">
+                      {latestResult.effect.dispatchedEmail.body}
+                    </p>
+
+                    <div className="mt-3 mb-2 flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-[11px] font-semibold text-[#718099] uppercase">
+                        Employee Recipients ({latestResult.effect.dispatchedEmail.recipients.length})
+                      </p>
+                      <span className="text-[11px] text-[#8591a5]">
+                        {latestResult.effect.dispatchedEmail.smtpDetail ??
+                          (backendConnected && smtpConfigured
+                            ? 'Delivered via FastAPI SMTP'
+                            : 'Local Outbox · Run backend/main.py with SMTP for live mail or click Open in Email App')}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {latestResult.effect.dispatchedEmail.recipients.map((rec) => (
+                        <div
+                          key={rec.employeeId}
+                          className="flex items-center justify-between gap-2 rounded-lg border border-[#e6eaf1] px-2.5 py-2 dark:border-slate-800"
+                        >
+                          <div className="flex min-w-0 items-center gap-2">
+                            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#eaf3ff] text-[11px] font-bold text-[#2672c2]">
+                              {getInitials(rec.name)}
+                            </span>
+                            <div className="min-w-0">
+                              <p className="truncate font-semibold text-[#172b4d] dark:text-slate-100">
+                                {rec.name}
+                              </p>
+                              <p className="truncate text-[11px] text-[#718099]">
+                                {rec.email}
+                              </p>
+                            </div>
+                          </div>
+                          <Badge
+                            variant={
+                              rec.deliveryStatus === 'Sent via SMTP' ||
+                              rec.deliveryStatus === 'Sent (Demo Outbox)'
+                                ? 'success'
+                                : rec.deliveryStatus === 'Stored on Server'
+                                  ? 'info'
+                                  : 'warning'
+                            }
+                          >
+                            {rec.deliveryStatus === 'Sent via SMTP'
+                              ? 'Sent SMTP'
+                              : rec.deliveryStatus === 'Sent (Demo Outbox)'
+                                ? 'Sent'
+                                : rec.deliveryStatus === 'Stored on Server'
+                                  ? 'Stored'
+                                  : 'Pending'}
+                          </Badge>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Employee Lookup / Added Result */}
+                {latestResult.effect?.matchedEmployees &&
+                  latestResult.effect.matchedEmployees.length > 0 && (
+                    <div className="mt-4 rounded-xl border border-[#e6eaf1] p-4 text-xs dark:border-slate-800">
+                      <div className="mb-2.5 flex items-center gap-2 font-bold text-[#172b4d] dark:text-slate-100">
+                        {latestResult.effect.type === 'employee_added' ? (
+                          <UserPlus className="h-4 w-4 text-[#2878d0]" />
+                        ) : (
+                          <Users className="h-4 w-4 text-[#2878d0]" />
+                        )}
+                        <span>Employee Directory Result</span>
+                      </div>
+                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                        {latestResult.effect.matchedEmployees.map((emp) => (
+                          <Link
+                            key={emp.id}
+                            to={`/employees/${emp.id}`}
+                            className="flex items-center gap-3 rounded-xl border border-[#e6eaf1] p-3 hover:border-[#2878d0] dark:border-slate-800"
+                          >
+                            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#eaf3ff] text-xs font-bold text-[#2672c2]">
+                              {getInitials(emp.name)}
+                            </span>
+                            <div className="min-w-0">
+                              <p className="truncate font-semibold text-[#172b4d] dark:text-slate-100">
+                                {emp.name}
+                              </p>
+                              <p className="truncate text-[11px] text-[#2878d0]">
+                                {emp.designation} · {emp.department}
+                              </p>
+                              <p className="truncate text-[11px] text-[#718099]">
+                                {emp.email}
+                              </p>
+                            </div>
+                          </Link>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                {/* Collapsible Technical NLU Breakdown */}
+                <div className="mt-4 border-t border-[#e6eaf1] pt-3 dark:border-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => setShowTechDetails((s) => !s)}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#61708a] hover:text-[#2878d0]"
+                  >
+                    {showTechDetails ? (
+                      <ChevronUp className="h-3.5 w-3.5" />
+                    ) : (
+                      <ChevronDown className="h-3.5 w-3.5" />
+                    )}
+                    {showTechDetails ? 'Hide' : 'Show'} NLU Details (Language, Intent & Entities)
+                  </button>
+
+                  {showTechDetails && (
+                    <div className="mt-3 grid grid-cols-1 gap-2 rounded-xl bg-[#f8fafd] p-3 text-xs sm:grid-cols-3 dark:bg-slate-800/50">
+                      <div>
+                        <p className="text-[11px] text-[#8591a5]">Detected Language</p>
+                        <p className="mt-0.5 font-semibold">
+                          {getLanguageLabel(latestResult.detectedLanguage)} (
+                          {getLanguageShortCode(latestResult.detectedLanguage)})
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-[11px] text-[#8591a5]">Intent</p>
+                        <code className="mt-0.5 inline-block font-mono text-[11px] font-semibold text-[#2878d0]">
+                          {latestResult.intent}
+                        </code>
+                      </div>
+                      <div>
+                        <p className="text-[11px] text-[#8591a5]">Extracted Entities</p>
+                        <div className="mt-1 flex flex-wrap gap-1">
+                          {latestResult.entities.map((e, i) => (
+                            <Badge key={i} variant="neutral">
+                              {e.type}: {e.value}
+                            </Badge>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Recent Session Commands */}
+              {history.length > 1 && (
+                <div className="rounded-2xl border border-[#e6eaf1] bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+                  <p className="mb-2.5 text-xs font-bold tracking-wider text-[#718099] uppercase">
+                    Recent Commands ({history.length})
+                  </p>
+                  <div className="space-y-2">
+                    {history.slice(0, 4).map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => setLatestResult(item)}
+                        className="flex w-full items-center justify-between gap-2 rounded-lg border border-[#e6eaf1] px-3 py-2 text-left text-xs hover:bg-[#f8fafd] dark:border-slate-800"
+                      >
+                        <span className="truncate font-semibold text-[#172b4d] dark:text-slate-200">
+                          "{item.originalSpeech}"
+                        </span>
+                        <span className="shrink-0 text-[11px] text-[#2878d0]">
+                          {item.effect?.summaryTitle ?? item.intent}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </div>

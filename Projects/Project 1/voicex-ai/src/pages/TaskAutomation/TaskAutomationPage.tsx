@@ -1,11 +1,11 @@
-import { Check, Filter, Plus, ShieldCheck, X } from 'lucide-react';
+import { BellRing, Check, ExternalLink, Mail, MessageSquareText, Plus, ShieldCheck, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Badge } from '../../components/common/Badge';
 import { Card } from '../../components/common/Card';
 import { Modal } from '../../components/common/Modal';
-import { DemoBanner, PageHeader } from '../../components/common/PageHeader';
 import { useApp } from '../../context/AppContext';
-import type { AutomatedTask, TaskCategory, TaskStatus } from '../../types';
+import { getLanguageShortCode } from '../../data/languages';
+import type { AutomatedTask, TaskCategory } from '../../types';
 
 const CATEGORIES: TaskCategory[] = [
   'Email automation',
@@ -18,46 +18,30 @@ const CATEGORIES: TaskCategory[] = [
   'Project management',
 ];
 
-const STATUSES: TaskStatus[] = [
-  'Pending',
-  'Processing',
-  'Completed',
-  'Failed',
-  'Requires Approval',
-];
-
 export function TaskAutomationPage() {
-  const { tasks, addTask, approveTask, rejectTask } = useApp();
+  const {
+    tasks,
+    addTask,
+    approveTask,
+    rejectTask,
+    dispatchedEmails,
+    confirmDispatchedEmail,
+    reminders,
+    toggleReminder,
+    conversations,
+  } = useApp();
 
+  const [activeTab, setActiveTab] = useState<'outbox' | 'tasks' | 'reminders' | 'history'>('outbox');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
-  const [statusFilter, setStatusFilter] = useState<string>('all');
   const [reviewTask, setReviewTask] = useState<AutomatedTask | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
-
   const [newName, setNewName] = useState('');
   const [newCategory, setNewCategory] = useState<TaskCategory>('Email automation');
-  const [newCommand, setNewCommand] = useState('');
-  const [newRequireApproval, setNewRequireApproval] = useState(true);
 
-  const filtered = useMemo(() => {
-    return tasks.filter((task) => {
-      const catOk = categoryFilter === 'all' || task.category === categoryFilter;
-      const statOk = statusFilter === 'all' || task.executionStatus === statusFilter;
-      return catOk && statOk;
-    });
-  }, [tasks, categoryFilter, statusFilter]);
-
-  const counts = useMemo(
-    () => ({
-      requiresApproval: tasks.filter((t) => t.executionStatus === 'Requires Approval').length,
-      completed: tasks.filter((t) => t.executionStatus === 'Completed').length,
-      pending: tasks.filter(
-        (t) => t.executionStatus === 'Pending' || t.executionStatus === 'Processing'
-      ).length,
-      failed: tasks.filter((t) => t.executionStatus === 'Failed').length,
-    }),
-    [tasks]
-  );
+  const filteredTasks = useMemo(() => {
+    if (categoryFilter === 'all') return tasks;
+    return tasks.filter((t) => t.category === categoryFilter);
+  }, [tasks, categoryFilter]);
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
@@ -66,203 +50,293 @@ export function TaskAutomationPage() {
       id: `TSK-${Date.now().toString().slice(-4)}`,
       taskName: newName.trim(),
       category: newCategory,
-      originalVoiceCommand: newCommand.trim() || newName.trim(),
+      originalVoiceCommand: newName.trim(),
       recognisedIntent: newCategory.toLowerCase().replace(/\s+/g, '_'),
-      entities: [{ type: 'category', value: newCategory, confidence: 1.0 }],
-      requestedBy: 'Riya Patel',
+      entities: [],
+      requestedBy: 'Admin',
       createdAt: new Date().toISOString().slice(0, 16).replace('T', ' '),
-      executionStatus: newRequireApproval ? 'Requires Approval' : 'Pending',
-      approvalStatus: newRequireApproval ? 'Awaiting Approval' : 'Auto-Authorized',
-      requiresConfirmation: newRequireApproval,
-      targetSystem: 'Sandbox Connector (FastAPI Pending)',
-      notes: 'Created in Task Automation module.',
+      executionStatus: 'Completed',
+      approvalStatus: 'Auto-Authorized',
+      requiresConfirmation: false,
+      targetSystem: 'VoiceX Sandbox',
+      notes: 'Created manually from Tasks & Mail.',
       isMock: true,
     });
     setNewName('');
-    setNewCommand('');
     setCreateOpen(false);
   };
 
   return (
-    <div className="space-y-5">
-      <PageHeader
-        title="Intent Recognition & Task Automation"
-        description="Review extracted intents, entity payloads, execution states, and human-in-the-loop approvals."
-        badgeText="Approval Guardrails Active"
-        actions={
-          <button
-            type="button"
-            onClick={() => setCreateOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-blue-900 px-3.5 py-2 text-xs font-medium text-white hover:bg-blue-800"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            New Task
-          </button>
-        }
-      />
+    <div className="space-y-6">
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div>
+          <p className="mb-1.5 text-[11px] font-bold tracking-[1.2px] text-[#2878d0] uppercase">
+            EXECUTION &amp; OUTBOX
+          </p>
+          <h1 className="text-2xl font-bold tracking-tight text-[#172b4d] sm:text-3xl dark:text-slate-100">
+            Tasks &amp; Employee Mail Outbox
+          </h1>
+          <p className="mt-1 text-sm text-[#718099] dark:text-slate-400">
+            Inspect every employee email dispatched by your voice commands, manage reminders, and review task approvals.
+          </p>
+        </div>
 
-      <DemoBanner
-        title="Safe Execution Policy"
-        message="Sensitive or external actions (email dispatch, calendar invites, CRM writes) never execute without explicit authorization. Approved tasks update in sandbox state until live connectors are attached."
-      />
-
-      {/* Status Summary Strip */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Card padding="sm">
-          <p className="text-[11px] font-medium text-slate-500">Requires Approval</p>
-          <p className="mt-1 text-xl font-semibold text-amber-700 dark:text-amber-400">
-            {counts.requiresApproval}
-          </p>
-        </Card>
-        <Card padding="sm">
-          <p className="text-[11px] font-medium text-slate-500">Pending / Processing</p>
-          <p className="mt-1 text-xl font-semibold text-blue-800 dark:text-blue-300">
-            {counts.pending}
-          </p>
-        </Card>
-        <Card padding="sm">
-          <p className="text-[11px] font-medium text-slate-500">Completed (Sandbox)</p>
-          <p className="mt-1 text-xl font-semibold text-emerald-700 dark:text-emerald-400">
-            {counts.completed}
-          </p>
-        </Card>
-        <Card padding="sm">
-          <p className="text-[11px] font-medium text-slate-500">Failed / Rejected</p>
-          <p className="mt-1 text-xl font-semibold text-rose-700 dark:text-rose-400">
-            {counts.failed}
-          </p>
-        </Card>
+        <button
+          type="button"
+          onClick={() => setCreateOpen(true)}
+          className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#2878d0] px-4 text-xs font-semibold text-white hover:bg-[#1e65b1]"
+        >
+          <Plus className="h-4 w-4" />
+          New Task
+        </button>
       </div>
 
-      {/* Filters */}
-      <Card padding="sm">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
-            <Filter className="h-3.5 w-3.5" />
-            <span>Filter:</span>
-          </div>
-          <select
-            value={categoryFilter}
-            onChange={(e) => setCategoryFilter(e.target.value)}
-            className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-          >
-            <option value="all">All Categories (8)</option>
-            {CATEGORIES.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
-
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-          >
-            <option value="all">All Statuses (5)</option>
-            {STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </select>
-        </div>
-      </Card>
-
-      {/* Task Cards / Table */}
-      <div className="space-y-3">
-        {filtered.map((task) => {
-          const statusVariant =
-            task.executionStatus === 'Completed'
-              ? 'success'
-              : task.executionStatus === 'Requires Approval'
-                ? 'warning'
-                : task.executionStatus === 'Failed'
-                  ? 'error'
-                  : task.executionStatus === 'Processing'
-                    ? 'info'
-                    : 'neutral';
-
+      {/* Tabs */}
+      <div className="flex flex-wrap gap-2">
+        {[
+          { id: 'outbox' as const, label: `Employee Mail Outbox (${dispatchedEmails.length})`, icon: Mail },
+          { id: 'tasks' as const, label: `Task Queue (${tasks.length})`, icon: ShieldCheck },
+          { id: 'reminders' as const, label: `Reminders (${reminders.length})`, icon: BellRing },
+          { id: 'history' as const, label: `Voice History (${conversations.length})`, icon: MessageSquareText },
+        ].map((tab) => {
+          const Icon = tab.icon;
+          const active = activeTab === tab.id;
           return (
-            <Card key={task.id} padding="md">
-              <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
-                <div className="min-w-0 flex-1 space-y-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-[11px] font-semibold text-slate-400">
-                      {task.id}
-                    </span>
-                    <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                      {task.taskName}
-                    </h3>
-                    <Badge variant="navy">{task.category}</Badge>
-                    <Badge variant={statusVariant}>{task.executionStatus}</Badge>
-                  </div>
-
-                  <p className="text-xs text-slate-600 dark:text-slate-300">
-                    <span className="font-medium text-slate-500">Voice Command: </span>
-                    "{task.originalVoiceCommand}"
-                  </p>
-
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-500">
-                    <span>
-                      Intent:{' '}
-                      <code className="rounded bg-slate-100 px-1.5 py-0.5 text-slate-800 dark:bg-slate-800 dark:text-slate-200">
-                        {task.recognisedIntent}
-                      </code>
-                    </span>
-                    <span>Requested by: {task.requestedBy}</span>
-                    <span>Created: {task.createdAt}</span>
-                    <span>Approval: {task.approvalStatus}</span>
-                  </div>
-
-                  <div className="flex flex-wrap gap-1.5 pt-0.5">
-                    {task.entities.map((ent, idx) => (
-                      <Badge key={idx} variant="neutral">
-                        {ent.type}: {ent.value}
-                      </Badge>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Approval Action Column */}
-                <div className="flex shrink-0 items-center gap-2">
-                  {task.executionStatus === 'Requires Approval' ? (
-                    <button
-                      type="button"
-                      onClick={() => setReviewTask(task)}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-blue-900 px-3.5 py-2 text-xs font-medium text-white hover:bg-blue-800"
-                    >
-                      <ShieldCheck className="h-3.5 w-3.5" />
-                      Review & Approve
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => setReviewTask(task)}
-                      className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"
-                    >
-                      Inspect Payload
-                    </button>
-                  )}
-                </div>
-              </div>
-            </Card>
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors ${
+                active
+                  ? 'border-[#2878d0] bg-[#edf5ff] text-[#2169b5] dark:border-blue-700 dark:bg-blue-950/60 dark:text-blue-200'
+                  : 'border-[#e6eaf1] bg-white text-[#61708a] hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300'
+              }`}
+            >
+              <Icon className="h-3.5 w-3.5" />
+              {tab.label}
+            </button>
           );
         })}
       </div>
 
-      {/* Approval & Inspection Modal */}
+      {/* Employee Mail Outbox */}
+      {activeTab === 'outbox' && (
+        <div className="space-y-4">
+          {dispatchedEmails.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-[#d7dfeb] bg-white p-10 text-center dark:border-slate-800 dark:bg-slate-900">
+              <p className="text-sm font-bold text-[#172b4d] dark:text-slate-100">
+                No employee emails dispatched yet
+              </p>
+              <p className="mt-1 text-xs text-[#718099]">
+                Go to Assistant and say "Fix a meeting tomorrow at 11 AM and mail all employees" to see every employee email appear here.
+              </p>
+            </div>
+          ) : (
+            dispatchedEmails.map((mail) => {
+              const mailto = `mailto:${mail.recipients.map((r) => r.email).join(',')}?subject=${encodeURIComponent(mail.subject)}&body=${encodeURIComponent(mail.body)}`;
+              return (
+                <Card key={mail.id}>
+                  <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#e6eaf1] pb-3 dark:border-slate-800">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="text-sm font-bold text-[#172b4d] dark:text-slate-100">
+                          {mail.subject}
+                        </h3>
+                        <Badge
+                          variant={
+                            mail.status === 'Sent via SMTP' ||
+                            mail.status === 'Dispatched (Sandbox)'
+                              ? 'success'
+                              : mail.status === 'Awaiting Confirmation'
+                                ? 'warning'
+                                : 'info'
+                          }
+                        >
+                          {mail.status}
+                        </Badge>
+                      </div>
+                      <p className="mt-1 text-xs text-[#718099]">
+                        Sent {mail.sentAt} · Command: "{mail.triggerCommand}"
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      {mail.status === 'Awaiting Confirmation' && (
+                        <button
+                          type="button"
+                          onClick={() => confirmDispatchedEmail(mail.id)}
+                          className="rounded-lg bg-[#2878d0] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#1e65b1]"
+                        >
+                          Confirm &amp; Send
+                        </button>
+                      )}
+                      <a
+                        href={mailto}
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#dce5f0] px-3 py-1.5 text-xs font-semibold text-[#2878d0] hover:bg-[#edf5ff]"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" />
+                        Open Mail App
+                      </a>
+                    </div>
+                  </div>
+
+                  <p className="mt-3 whitespace-pre-line rounded-xl bg-[#f8fafd] p-3 text-xs text-[#435570] dark:bg-slate-800/40 dark:text-slate-300">
+                    {mail.body}
+                  </p>
+
+                  <div className="mt-3 flex flex-wrap gap-1.5">
+                    {mail.recipients.map((r) => (
+                      <Badge key={r.employeeId} variant="neutral">
+                        {r.name} ({r.email})
+                      </Badge>
+                    ))}
+                  </div>
+                </Card>
+              );
+            })
+          )}
+        </div>
+      )}
+
+      {/* Task Queue */}
+      {activeTab === 'tasks' && (
+        <div className="space-y-3">
+          <div className="flex items-center gap-2">
+            <select
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value)}
+              className="rounded-lg border border-[#dce5f0] bg-white px-3 py-2 text-xs font-semibold text-[#435570] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+            >
+              <option value="all">All Categories</option>
+              {CATEGORIES.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {filteredTasks.map((task) => (
+            <Card key={task.id}>
+              <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono text-[11px] text-[#8591a5]">{task.id}</span>
+                    <h3 className="text-sm font-bold text-[#172b4d] dark:text-slate-100">
+                      {task.taskName}
+                    </h3>
+                    <Badge variant="info">{task.category}</Badge>
+                    <Badge
+                      variant={
+                        task.executionStatus === 'Completed'
+                          ? 'success'
+                          : task.executionStatus === 'Requires Approval'
+                            ? 'warning'
+                            : task.executionStatus === 'Failed'
+                              ? 'error'
+                              : 'neutral'
+                      }
+                    >
+                      {task.executionStatus}
+                    </Badge>
+                  </div>
+                  <p className="text-xs text-[#61708a] dark:text-slate-400">
+                    "{task.originalVoiceCommand}" · {task.targetSystem}
+                  </p>
+                </div>
+
+                {task.executionStatus === 'Requires Approval' ? (
+                  <button
+                    type="button"
+                    onClick={() => setReviewTask(task)}
+                    className="shrink-0 rounded-lg bg-[#2878d0] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#1e65b1]"
+                  >
+                    Review &amp; Approve
+                  </button>
+                ) : (
+                  <span className="text-xs font-medium text-[#8591a5]">
+                    {task.approvalStatus}
+                  </span>
+                )}
+              </div>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      {/* Reminders */}
+      {activeTab === 'reminders' && (
+        <div className="space-y-2.5">
+          {reminders.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-[#d7dfeb] bg-white p-10 text-center text-xs text-[#718099] dark:border-slate-800 dark:bg-slate-900">
+              No reminders yet. Say "Remind me tomorrow at 10 AM to review budget" in Assistant.
+            </div>
+          ) : (
+            reminders.map((rem) => (
+              <Card key={rem.id}>
+                <label className="flex cursor-pointer items-center justify-between gap-3 text-xs">
+                  <div className="flex items-center gap-3">
+                    <input
+                      type="checkbox"
+                      checked={rem.completed}
+                      onChange={() => toggleReminder(rem.id)}
+                      className="h-4 w-4 rounded accent-[#2878d0]"
+                    />
+                    <div>
+                      <p
+                        className={`font-semibold ${
+                          rem.completed
+                            ? 'text-[#8591a5] line-through'
+                            : 'text-[#172b4d] dark:text-slate-100'
+                        }`}
+                      >
+                        {rem.title}
+                      </p>
+                      <p className="text-[11px] text-[#718099]">Due: {rem.dueWhen}</p>
+                    </div>
+                  </div>
+                  <Badge variant={rem.completed ? 'success' : 'info'}>
+                    {rem.completed ? 'Done' : 'Scheduled'}
+                  </Badge>
+                </label>
+              </Card>
+            ))
+          )}
+        </div>
+      )}
+
+      {/* Voice History */}
+      {activeTab === 'history' && (
+        <div className="space-y-2.5">
+          {conversations.map((conv) => (
+            <Card key={conv.id}>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div>
+                  <p className="font-bold text-[#172b4d] dark:text-slate-100">
+                    "{conv.userCommand}"
+                  </p>
+                  <p className="mt-1 text-[#61708a] dark:text-slate-400">
+                    {conv.assistantResponse}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Badge variant="info">{getLanguageShortCode(conv.detectedLanguage)}</Badge>
+                  <Badge variant="neutral">{conv.status}</Badge>
+                </div>
+              </div>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      {/* Approval Modal */}
       <Modal
         isOpen={Boolean(reviewTask)}
         onClose={() => setReviewTask(null)}
-        title={reviewTask?.taskName ?? 'Task Details'}
-        subtitle={
-          reviewTask
-            ? `${reviewTask.id} · ${reviewTask.category} · Target: ${reviewTask.targetSystem}`
-            : undefined
-        }
+        title={reviewTask?.taskName ?? ''}
+        subtitle={reviewTask?.originalVoiceCommand}
         footer={
-          reviewTask?.executionStatus === 'Requires Approval' ? (
+          reviewTask && (
             <>
               <button
                 type="button"
@@ -270,10 +344,10 @@ export function TaskAutomationPage() {
                   rejectTask(reviewTask.id);
                   setReviewTask(null);
                 }}
-                className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-1.5 text-xs font-medium text-rose-800 hover:bg-rose-100"
+                className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-1.5 text-xs font-semibold text-rose-700"
               >
                 <X className="h-3.5 w-3.5" />
-                Reject Task
+                Reject
               </button>
               <button
                 type="button"
@@ -281,74 +355,41 @@ export function TaskAutomationPage() {
                   approveTask(reviewTask.id);
                   setReviewTask(null);
                 }}
-                className="inline-flex items-center gap-1 rounded-lg bg-blue-900 px-4 py-1.5 text-xs font-medium text-white hover:bg-blue-800"
+                className="inline-flex items-center gap-1 rounded-lg bg-[#2878d0] px-4 py-1.5 text-xs font-semibold text-white"
               >
                 <Check className="h-3.5 w-3.5" />
-                Confirm & Authorize
+                Approve
               </button>
             </>
-          ) : undefined
+          )
         }
       >
-        {reviewTask && (
-          <div className="space-y-3 text-xs">
-            <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-800/40">
-              <p className="text-slate-500">Original Voice Command</p>
-              <p className="mt-1 font-medium text-slate-900 dark:text-slate-100">
-                "{reviewTask.originalVoiceCommand}"
-              </p>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-800">
-                <p className="text-slate-500">Execution Status</p>
-                <p className="mt-1 font-semibold text-slate-900 dark:text-slate-100">
-                  {reviewTask.executionStatus}
-                </p>
-              </div>
-              <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-800">
-                <p className="text-slate-500">Approval Status</p>
-                <p className="mt-1 font-semibold text-slate-900 dark:text-slate-100">
-                  {reviewTask.approvalStatus}
-                </p>
-              </div>
-            </div>
-            <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-800">
-              <p className="text-slate-500">System Notes</p>
-              <p className="mt-1 text-slate-700 dark:text-slate-300">{reviewTask.notes}</p>
-            </div>
-          </div>
-        )}
+        <p className="text-xs text-[#61708a]">{reviewTask?.notes}</p>
       </Modal>
 
-      {/* New Task Modal */}
+      {/* Create Task Modal */}
       <Modal
         isOpen={createOpen}
         onClose={() => setCreateOpen(false)}
-        title="Create Task Automation Entry"
-        subtitle="Stage a new command-driven workflow in the sandbox queue."
+        title="New Task"
       >
-        <form onSubmit={handleCreate} className="space-y-4 text-xs">
+        <form onSubmit={handleCreate} className="space-y-3.5 text-xs">
           <div>
-            <label className="mb-1 block font-medium text-slate-700 dark:text-slate-300">
-              Task Name
-            </label>
+            <label className="mb-1 block font-semibold text-[#435570]">Task Name</label>
             <input
               type="text"
               required
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
-              placeholder="e.g. Dispatch Q4 compliance summary"
-              className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              className="w-full rounded-lg border border-[#dce5f0] px-3 py-2 text-sm"
             />
           </div>
           <div>
-            <label className="mb-1 block font-medium text-slate-700 dark:text-slate-300">
-              Category
-            </label>
+            <label className="mb-1 block font-semibold text-[#435570]">Category</label>
             <select
               value={newCategory}
               onChange={(e) => setNewCategory(e.target.value as TaskCategory)}
-              className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              className="w-full rounded-lg border border-[#dce5f0] px-3 py-2 text-sm"
             >
               {CATEGORIES.map((c) => (
                 <option key={c} value={c}>
@@ -357,42 +398,19 @@ export function TaskAutomationPage() {
               ))}
             </select>
           </div>
-          <div>
-            <label className="mb-1 block font-medium text-slate-700 dark:text-slate-300">
-              Original Voice Command
-            </label>
-            <input
-              type="text"
-              value={newCommand}
-              onChange={(e) => setNewCommand(e.target.value)}
-              placeholder="Optional voice phrase"
-              className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-            />
-          </div>
-          <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              checked={newRequireApproval}
-              onChange={(e) => setNewRequireApproval(e.target.checked)}
-              className="h-4 w-4 rounded accent-blue-700"
-            />
-            <span className="text-slate-700 dark:text-slate-300">
-              Require explicit approval before execution
-            </span>
-          </label>
           <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"
               onClick={() => setCreateOpen(false)}
-              className="rounded-lg border border-slate-200 px-3.5 py-2 font-medium text-slate-600"
+              className="rounded-lg border border-[#dce5f0] px-3.5 py-1.5 font-semibold"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="rounded-lg bg-blue-900 px-4 py-2 font-medium text-white hover:bg-blue-800"
+              className="rounded-lg bg-[#2878d0] px-4 py-1.5 font-semibold text-white"
             >
-              Create Task
+              Create
             </button>
           </div>
         </form>
